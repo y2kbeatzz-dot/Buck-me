@@ -363,13 +363,14 @@ struct Wallet: View {
             if !tag.isEmpty {ShareLink(item:"https://cash.app/$"+tag){Text("Share my payment link")}}
         }.navigationTitle("People")}
     }
-    var settings:some View {
-        NavigationStack {Form{
-            Section("Preview"){
-                skin.aspectRatio(1080.0/660,contentMode:.fit).clipShape(RoundedRectangle(cornerRadius:16)).id(revision)
+    var previewPanel:some View {
+        Section("Preview"){
+                skin.aspectRatio(CGFloat(1.636),contentMode:.fit).clipShape(RoundedRectangle(cornerRadius:16)).id(revision)
                 Picker("Design",selection:$slot){ForEach(names.indices,id: \.self){i in Text(names[i]).tag(i)}}.onChange(of:slot){_ in flipped = false}
             }
-            Section("Tools"){
+    }
+    var toolsPanel:some View {
+        Section("Tools"){
                 NavigationLink("Reminders"){Reminders()}
                 NavigationLink("Apple Wallet setup"){PaymentSetup()}
                 Button("3D foil viewer"){previewMesh = true}
@@ -378,7 +379,9 @@ struct Wallet: View {
             }.fullScreenCover(isPresented:$previewMesh){
                 VStack{Button("Close"){previewMesh = false};Prism(artwork:UIImage(contentsOfFile:photoURL(slot).path) ?? UIImage(named:"coast"+String(slot)) ?? UIImage(),strength:shine);Text("Drag to rotate · Pinch to zoom")}.background(.black)
             }
-            Section("Profile"){
+    }
+    var profilePanel:some View {
+        Section("Profile"){
                 TextField("Display name",text:$alias)
                 TextField("Savings goal name",text:potBinding)
                 TextField("Pronouns",text:$pronouns)
@@ -388,7 +391,9 @@ struct Wallet: View {
                 TextField("Monthly budget (USD)",text:$budget).keyboardType(.decimalPad)
                 if !budget.isEmpty && limit == 0 {Text("Use a positive amount to enable budgeting")}
             }
-            Section("Card studio · "+names[slot]){
+    }
+    var artPanel:some View {
+        Section("Card studio · "+names[slot]){
                 Picker("Theme",selection:$theme){ForEach(themes.indices,id: \.self){i in Text(themes[i]).tag(i)}}
                 Button("Surprise me"){slot = Int.random(in:0..<names.count);flipped = false;tab = 0}
                 PhotosPicker("Choose card artwork",selection:$photo,matching:.images).disabled(busy).onChange(of:photo){ item in
@@ -406,8 +411,11 @@ struct Wallet: View {
                 Button("Restore original artwork"){try? FileManager.default.removeItem(at:photoURL(slot));revision += 1}
                 Toggle("Tilt with device",isOn:$gyro);Toggle("Haptics",isOn:$vibrate);Toggle("Card motion",isOn:$motion)
             }
-            Section("Community presets"){
-                ShareLink(item:"BM1-"+String(slot)+"-"+String(theme)+"-"+String(Int(shine*100))){Text("Share design code")}
+    }
+    var designCode:String { "BM1-\(slot)-\(theme)-\(Int((shine*100).rounded()))" }
+    var presetsPanel:some View {
+        Section("Community presets"){
+                ShareLink(item:designCode){Text("Share design code")}
                 Text("Codes include the built-in design, accent and foil setting only. Your photos and Cashtag stay private.")
                 TextField("Paste BM1 code",text:$code).autocorrectionDisabled()
                 Button("Import preset"){
@@ -416,12 +424,16 @@ struct Wallet: View {
                     slot = a;theme = b;shine = Double(c)/100;code = "";flipped = false;tab = 0
                 }
             }
-            Section("Privacy"){
+    }
+    var privacyPanel:some View {
+        Section("Privacy"){
                 Toggle("Hide totals",isOn:$hide)
                 Toggle("Device authentication",isOn:Binding(get:{lock},set:{if $0 {verify(true)}else{lock = false}}))
                 if !feedback.isEmpty {Text(feedback)}
             }
-            Section("Buck Me 2.1.0"){
+    }
+    var creatorPanel:some View {
+        Section("Buck Me 2.1.0"){
                 Text("By Ksyusha (Ксюша) · Independent local tracker. No bank synchronization.")
                 Link("Creator on GitHub",destination:URL(string:"https://github.com/y2kbeatzz-dot")!)
                 Link("Portfolio",destination:URL(string:"https://y2kbeatzz-dot.github.io/Ksyusha-Portfolio/")!)
@@ -430,6 +442,16 @@ struct Wallet: View {
                 Link("Report an issue",destination:URL(string:"https://github.com/y2kbeatzz-dot/Buck-me/issues")!)
                 Link("Releases and updates",destination:URL(string:"https://github.com/y2kbeatzz-dot/Buck-me/releases")!)
             }
+    }
+    var settings:some View {
+        NavigationStack {Form{
+            previewPanel
+            toolsPanel
+            profilePanel
+            artPanel
+            presetsPanel
+            privacyPanel
+            creatorPanel
         }.navigationTitle("Studio")}
     }
     var body:some View {

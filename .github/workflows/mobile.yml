@@ -20,12 +20,7 @@ jobs:
         with:
           name: BuckMe-iPhone-unsigned
           path: BuckMe-unsigned.ipa
-  watch:
-    runs-on: macos-15
-    steps:
-      - uses: actions/checkout@v4
       - run: |
-          brew install xcodegen
           cd Watch
           xcodegen generate
           xcodebuild -project BuckWatch.xcodeproj -scheme BuckWatch -sdk watchos -destination 'generic/platform=watchOS' -configuration Release -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
@@ -57,7 +52,7 @@ jobs:
 
   release:
     if: github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Publish Buck Me v2.1.0'
-    needs: [ios, android, watch]
+    needs: [ios, android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
