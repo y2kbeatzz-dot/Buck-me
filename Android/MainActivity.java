@@ -1,5 +1,6 @@
 package com.ksyusha.buckme;
 import android.app.*;
+import android.hardware.*;
 import android.os.*;
 import android.content.*;
 import android.graphics.*;
@@ -13,13 +14,14 @@ import com.google.zxing.BarcodeFormat;
 import com.google.zxing.common.BitMatrix;
 import java.util.Locale;
 
-public class MainActivity extends Activity {
+public class MainActivity extends Activity implements SensorEventListener {
  SharedPreferences p;
  LinearLayout root;
  FrameLayout card;
  int slot;
  boolean back;
- String[] names={"Afterglow","Lagoon","Heatwave"};
+ String[] names={"Neon Nights", "Ocean Drive", "Heatwave", "Midnight Chrome", "Millionaire", "Lavender Dreams", "Vice Sunset", "Blackout", "Blood Money", "Cotton Candy", "Florida Fever", "Diamond District", "Phantom", "Cyber Circuit", "Gothic Rose", "999", "Paradise Lost", "Hologram", "Retro Wave", "Ksyusha Edition"};
+ String[] themes={"Buck Me Classic", "Vice Purple", "Miami Sunset", "Neon Paradise", "Tropical Nights", "Cyberpunk", "Midnight Black", "Gothic Romance", "Lavender Blush", "Angelic", "Retro Arcade", "Ocean Breeze", "Bubblegum Pink", "Christmas", "Halloween", "Ksyusha Special Edition"};
  int bg=0xff100b20, panel=0xff261c40, lime=0xffeaff76, muted=0xffc1b2de;
  int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
  String get(String k){return p.getString(k,"");}
@@ -32,7 +34,7 @@ public class MainActivity extends Activity {
  LinearLayout box(int dir){LinearLayout l=new LinearLayout(this);l.setOrientation(dir);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
  void add(View v,int h,int gap){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,h<0?-2:dp(h));lp.topMargin=dp(gap);root.addView(v,lp);}
  void part(LinearLayout l,View v,float w){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,w);lp.setMargins(dp(3),0,dp(3),0);l.addView(v,lp);}
- TextView button(String s,int color,Runnable act){TextView b=label(s,15,color==lime?bg:Color.WHITE);b.setGravity(17);b.setBackground(shape(color,18));b.setOnClickListener(v->act.run());return b;}
+ TextView button(String s,int color,Runnable act){TextView b=label(s,15,color==lime?bg:Color.WHITE);b.setGravity(17);b.setBackground(shape(color,18));b.setOnClickListener(v->{if(!flag("quiet"))v.performHapticFeedback(1);act.run();});return b;}
  void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
  public void onCreate(Bundle b){
   super.onCreate(b);p=getSharedPreferences("deck",0);slot=p.getInt("slot",0);show();
@@ -40,50 +42,206 @@ public class MainActivity extends Activity {
  String money(double d){return String.format(Locale.US,"$%,.2f",d);}
  double num(String s){return s.isEmpty()?0:Double.parseDouble(s);}
  void show(){
-  back=false;ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(bg);root=box(1);root.setPadding(dp(18),dp(18),dp(18),dp(40));scroll.addView(root);setContentView(scroll);
+  touching=false;track();back=false;ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(bg);root=box(1);root.setPadding(dp(18),dp(18),dp(18),dp(40));scroll.addView(root);setContentView(scroll);
   scroll.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(0,i.getSystemWindowInsetTop(),0,i.getSystemWindowInsetBottom());return i;});
-  LinearLayout head=box(0);TextView logo=label("Buck Me",34,Color.WHITE);logo.setTypeface(Typeface.create("sans-serif-black",3));logo.setLetterSpacing(-.06f);part(head,logo,2);part(head,button("Edit card",panel,()->form(0)),1);add(head,50,0);
+  if(flag("secure")||flag("lock"))getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+  if(flag("lock")&&!unlocked){add(button("Unlock Buck Me",lime,()->unlock()),58,60);return;}
+  accent=new int[]{0xff7536e9,0xff9945ff,0xffda4162,0xff008565,0xff14768c,0xff4157ed,0xff24242c,0xff882039,0xff9462c3,0xff477daa,0xffbe38aa,0xff007f96,0xffd53d92,0xff19734a,0xffbd510d,0xffa137ce}[p.getInt("theme",0)];
+  LinearLayout head=box(0);TextView logo=label("Buck Me",34,Color.WHITE);logo.setTypeface(Typeface.create("sans-serif-black",3));logo.setLetterSpacing(-.06f);logo.setOnClickListener(v->{if(++taps==7){taps=0;page=0;choose(19);toast("Ксюша ✦");}});part(head,logo,2);part(head,button("Edit card",panel,()->form(0)),1);add(head,50,0);
+  nav();if(page==1){activity();return;}if(page==2){people();return;}if(page==3){studio();return;}
+  if(!get("alias").isEmpty())add(label(get("alias"),20,Color.WHITE),-1,12);
   add(label(tag().isEmpty()?"Set up your $Cashtag in Edit card":"$"+tag(),16,muted),-1,10);
   card=new FrameLayout(this);card.setCameraDistance(dp(1350));card.setBackground(shape(panel,24));card.setClipToOutline(true);card.setElevation(dp(9));add(card,205,18);
-  card.post(()->{card.getLayoutParams().height=Math.round(card.getWidth()*660f/1080);card.requestLayout();});
+  FrameLayout sized=card;sized.post(()->{sized.getLayoutParams().height=Math.round(sized.getWidth()*660f/1080);sized.requestLayout();});
   face();card.setContentDescription("Flip card for payment QR");card.setOnClickListener(v->flip());
-  card.setOnTouchListener(new View.OnTouchListener(){float x,y;boolean drag;
+  card.setOnLongClickListener(v->{inspectCard();return true;});
+  card.setOnTouchListener(new View.OnTouchListener(){float x,y;boolean drag,held;Runnable hold=()->{held=true;card.performLongClick();};
    public boolean onTouch(View v,MotionEvent e){switch(e.getActionMasked()){
-    case 0:x=e.getX();y=e.getY();drag=false;break;
-    case 2:float dx=e.getX()-x,dy=e.getY()-y;if(Math.abs(dx)+Math.abs(dy)>dp(7))drag=true;
-     v.setRotationY(Math.max(-19,Math.min(19,dx/dp(5))));v.setRotationX(Math.max(-15,Math.min(15,-dy/dp(5))));break;
-    case 1:case 3:v.animate().rotationX(0).rotationY(0).setDuration(170).start();if(!drag&&e.getActionMasked()==1)v.performClick();break;}return true;}});
-  LinearLayout choices=box(0);for(int i=0;i<3;i++){final int n=i;part(choices,button(names[i],i==slot?0xff7839e8:panel,()->{slot=n;p.edit().putInt("slot",n).apply();show();}),1);}add(choices,46,15);
-  LinearLayout actions=box(0);part(actions,button("↗  Pay",lime,()->form(1)),1);part(actions,button("↙  Request",0xff7936ea,()->form(2)),1);add(actions,60,22);
+    case 0:held=false;touching=true;v.postDelayed(hold,550);x=e.getX();y=e.getY();drag=false;break;
+    case 2:float dx=e.getX()-x,dy=e.getY()-y;if(Math.abs(dx)+Math.abs(dy)>dp(7)){drag=true;v.removeCallbacks(hold);}
+     if(flag("still"))break;v.setRotationY(Math.max(-19,Math.min(19,dx/dp(5))));v.setRotationX(Math.max(-15,Math.min(15,-dy/dp(5))));break;
+    case 1:case 3:touching=false;v.removeCallbacks(hold);if(held)return true;if(e.getActionMasked()==1&&Math.abs(e.getX()-x)>dp(80)){choose((slot+(e.getX()<x?1:19))%20);return true;}v.animate().rotationX(0).rotationY(0).setDuration(170).start();if(!drag&&e.getActionMasked()==1)v.performClick();break;}return true;}});
+  add(button(names[slot]+"   /   Choose design",accent,()->{
+   dialog=new AlertDialog.Builder(this).setTitle("Choose card").setItems(names,(d,n)->choose(n)).show();
+  }),48,14);
+  LinearLayout actions=box(0);part(actions,button("↗  Pay",lime,()->form(1)),1);part(actions,button("↙  Request",accent,()->form(2)),1);add(actions,60,22);
   add(button("Show my QR   /   Flip card",panel,()->{if(tag().isEmpty())form(0);else flip();}),50,10);
-  add(label("Family savings",23,Color.WHITE),-1,24);
-  double a=num(get("saved")),g=num(get("goal"));add(label(money(a)+"   /   "+(g>0?money(g):"Set a goal"),18,lime),-1,9);
+  summary();add(label(get("pot").isEmpty()?"Family savings":get("pot"),23,Color.WHITE),-1,24);
+  double a=num(get("saved")),g=num(get("goal"));add(label(masked(a)+"   /   "+(g>0?masked(g):"Set a goal"),18,lime),-1,9);
   ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);bar.setProgressTintList(android.content.res.ColorStateList.valueOf(lime));bar.setProgress(g>0?(int)Math.min(100,a/g*100):0);add(bar,14,9);
-  add(button("Update savings",panel,()->form(3)),48,9);
+  if(g>0&&a>=g)add(label("★ Goal reached",17,lime),-1,10);   add(button("Update savings",panel,()->form(3)),48,9);
   add(label("Local tracker only. Review payments in Cash App.\nIndependent project by Ksyusha (Ксюша)",13,muted),-1,20);
  }
- void flip(){if(tag().isEmpty()){form(0);return;}FrameLayout c=card;c.animate().rotationY(90).setDuration(160).withEndAction(()->{if(c!=card)return;back=!back;face();c.setRotationY(-90);c.animate().rotationY(0).setDuration(180).start();}).start();}
+ void choose(int n){slot=n;p.edit().putInt("slot",n).apply();show();}
+ void flip(){if(tag().isEmpty()){form(0);return;}if(flag("still")){back=!back;face();return;}FrameLayout c=card;c.animate().rotationY(90).setDuration(160).withEndAction(()->{if(c!=card)return;back=!back;face();c.setRotationY(-90);c.animate().rotationY(0).setDuration(180).start();}).start();}
  void face(){
-  card.removeAllViews();ImageView art=new ImageView(this);art.setImageResource(new int[]{R.drawable.coast0,R.drawable.coast1,R.drawable.coast2}[slot]);art.setScaleType(ImageView.ScaleType.CENTER_CROP);card.addView(art,-1,-1);
-  if(back){try{BitMatrix m=new QRCodeWriter().encode(url(),BarcodeFormat.QR_CODE,512,512);Bitmap b=Bitmap.createBitmap(512,512,Bitmap.Config.ARGB_8888);for(int y=0;y<512;y++)for(int x=0;x<512;x++)b.setPixel(x,y,m.get(x,y)?Color.BLACK:Color.WHITE);ImageView q=new ImageView(this);q.setImageBitmap(b);q.setPadding(0,dp(10),0,dp(10));card.addView(q,-1,-1);}catch(Exception e){toast("Unable to generate QR");}return;}
+  card.removeAllViews();ImageView art=new ImageView(this);art.setImageResource(new int[]{R.drawable.coast0,R.drawable.coast1,R.drawable.coast2,R.drawable.coast3,R.drawable.coast4,R.drawable.coast5,R.drawable.coast6,R.drawable.coast7,R.drawable.coast8,R.drawable.coast9,R.drawable.coast10,R.drawable.coast11,R.drawable.coast12,R.drawable.coast13,R.drawable.coast14,R.drawable.coast15,R.drawable.coast16,R.drawable.coast17,R.drawable.coast18,R.drawable.coast19}[slot]);if(photo().exists()){art.setImageBitmap(BitmapFactory.decodeFile(photo().getPath()));art.setColorFilter(0x55000000,PorterDuff.Mode.SRC_OVER);}art.setScaleType(ImageView.ScaleType.CENTER_CROP);card.addView(art,-1,-1);
+  if(back){try{BitMatrix m=new QRCodeWriter().encode(url(),BarcodeFormat.QR_CODE,512,512);Bitmap b=Bitmap.createBitmap(512,512,Bitmap.Config.ARGB_8888);int[] pixels=new int[512*512];for(int y=0;y<512;y++)for(int x=0;x<512;x++)pixels[y*512+x]=m.get(x,y)?Color.BLACK:Color.WHITE;b.setPixels(pixels,0,512,0,0,512,512);ImageView q=new ImageView(this);q.setImageBitmap(b);q.setPadding(0,dp(10),0,dp(10));card.addView(q,-1,-1);}catch(Exception e){toast("Unable to generate QR");}return;}
   LinearLayout l=box(1);l.setPadding(dp(20),dp(12),dp(16),dp(16));TextView t=label("Buck Me",26,Color.WHITE);t.setTypeface(Typeface.create("sans-serif-black",3));l.addView(t);l.addView(new View(this),new LinearLayout.LayoutParams(-1,0,1));String last=get("last"+slot);l.addView(label(last.isEmpty()?"LINK CARD":"••••   "+last,21,Color.WHITE));String name=get("name"+slot);l.addView(label(name.isEmpty()?names[slot]:name,16,lime));card.addView(l,-1,-1);
  }
  void form(int mode){
-  String[][] keys={{"tag","name"+slot,"last"+slot},{"recipient"},{"amount"},{"saved","goal"}};
+  if(mode==2&&tag().isEmpty()){form(0);return;}   String[][] keys={{"tag","name"+slot,"last"+slot},{"recipient"},{"amount"},{"saved","goal"}};
   String[][] labels={{"Your $Cashtag","Card nickname","Last four digits only (optional)"},{"Recipient $Cashtag"},{"Request amount in USD"},{"Saved in USD","Goal in USD"}};
   LinearLayout fields=box(1);fields.setPadding(dp(22),dp(15),dp(22),dp(8));EditText[] in=new EditText[keys[mode].length];
-  for(int i=0;i<in.length;i++){EditText e=in[i]=new EditText(this);fields.addView(label(labels[mode][i],14,muted));e.setSingleLine();e.setText(get(keys[mode][i]));if(mode>=2||i==2)e.setInputType(i==2?2:8194);e.setFilters(new InputFilter[]{new InputFilter.LengthFilter(i==2?4:21)});fields.addView(e,-1,dp(55));}
+  for(int i=0;i<in.length;i++){EditText e=in[i]=new EditText(this);fields.addView(label(labels[mode][i],14,muted));e.setSingleLine();e.setText(mode==1?recipient:get(keys[mode][i]));recipient="";if(mode>=2||i==2)e.setInputType(i==2?2:8194);e.setFilters(new InputFilter[]{new InputFilter.LengthFilter(i==2?4:21)});fields.addView(e,-1,dp(55));}
   if(mode==1)fields.addView(label("Check the recipient and enter the amount in Cash App.",14,muted));
+  EditText memo=mode==2?input(fields,"Note or emoji","",false):null;
   AlertDialog d=new AlertDialog.Builder(this).setTitle(new String[]{"Edit card","Pay","Request","Manual savings"}[mode]).setView(fields).setNegativeButton("Cancel",null).setPositiveButton(new String[]{"Save","Open Cash App","Share","Save"}[mode],null).show();
-  d.getButton(-1).setOnClickListener(v->{String[] s=new String[in.length];for(int i=0;i<s.length;i++){s[i]=in[i].getText().toString().trim();if(mode>=2&&!s[i].matches("[0-9]{1,8}([.][0-9]{1,2})?")){in[i].setError("Enter dollars and cents");return;}}
+  dialog=d;d.getButton(-1).setOnClickListener(v->{String[] s=new String[in.length];for(int i=0;i<s.length;i++){s[i]=in[i].getText().toString().trim();if(mode>=2&&!s[i].matches("[0-9]{1,8}([.][0-9]{1,2})?")){in[i].setError("Enter dollars and cents");return;}}
    if(mode<2){s[0]=s[0].replaceFirst("^[$]","");if(!s[0].matches("(?=.*[A-Za-z])[A-Za-z0-9]{1,20}")){in[0].setError("Check Cashtag");return;}}
    if(mode==0&&!s[2].matches("([0-9]{4})?")){in[2].setError("Enter four digits or leave blank");return;}
    if(mode==2&&num(s[0])<1){in[0].setError("Minimum $1");return;}
    d.dismiss();try{
    if(mode==1)startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://cash.app/$"+s[0])));
-   else if(mode==2){if(tag().isEmpty()){form(0);return;}startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,"Please send "+money(num(s[0]))+" to $"+tag()+" via "+url()),"Share request"));}
+   else if(mode==2){if(tag().isEmpty()){form(0);return;}startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,"Please send "+money(num(s[0]))+" to $"+tag()+" via "+url()+"  "+memo.getText()),"Share request"));}
    else{SharedPreferences.Editor ed=p.edit();for(int i=0;i<s.length;i++)ed.putString(keys[mode][i],s[i]);ed.apply();show();}
    }catch(ActivityNotFoundException ex){toast("No compatible app installed");}
   });
+ }
+ int taps=0; int page=0;
+ boolean unlocked=false,authenticating=false;
+ AlertDialog dialog;
+ String[] cats={"Food","Rent","Travel","Games","Bills","Work","Other"};
+ boolean flag(String k){return p.getBoolean(k,false);}
+ String masked(double d){return flag("hide")?"••••":money(d);}
+ void toggle(String k){p.edit().putBoolean(k,!flag(k)).apply();show();}
+ void set(String k,String v){p.edit().putString(k,v).apply();}
+ String month(){return new java.text.SimpleDateFormat("yyyy-MM",Locale.US).format(new java.util.Date());}
+ org.json.JSONArray entries(){
+  try{return new org.json.JSONArray(get("ledger"));}catch(Exception e){return new org.json.JSONArray();}
+ }
+ void nav(){
+  LinearLayout tabs=box(0);int i=0;
+  for(String s:new String[]{"Wallet","Activity","People","Studio"}){
+   final int n=i++;TextView b=button(s,n==page?accent:panel,()->{page=n;show();});b.setTextSize(13);part(tabs,b,1);
+  }add(tabs,46,14);
+ }
+ int accent=0xff7936ea;
+ void meter(double value){
+  ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+  bar.setProgressTintList(android.content.res.ColorStateList.valueOf(lime));bar.setProgress((int)(Math.min(1,value)*100));add(bar,12,4);
+ }
+ void summary(){
+  double plus=0,minus=0;double[] totals=new double[cats.length];org.json.JSONArray a=entries();String m=month();
+  for(int i=0;i<a.length();i++){org.json.JSONObject r=a.optJSONObject(i);if(!r.optString("day").startsWith(m))continue;
+   double n=r.optLong("cents")/100.0;if(n>=0)plus+=n;else{minus-=n;totals[r.optInt("group")]-=n;}
+  }
+  add(label("THIS MONTH   /   MANUAL",13,muted),-1,22);add(label(masked(plus-minus),32,lime),-1,5);
+  add(label("In  "+masked(plus)+"      Out  "+masked(minus),16,Color.WHITE),-1,6);
+  double budget=num(get("budget"));if(budget>0){add(label("Budget left   "+masked(budget-minus),15,muted),-1,10);meter(minus/budget);}
+  if(page==1)for(int j=0;j<cats.length;j++)if(totals[j]>0){add(label(cats[j]+"  "+masked(totals[j]),14,Color.WHITE),-1,12);meter(totals[j]/minus);}
+  add(button("＋   Record activity",panel,()->record()),48,10);
+ }
+ EditText input(LinearLayout l,String hint,String value,boolean numeric){
+  l.addView(label(hint,14,muted));EditText e=new EditText(this);e.setSingleLine();if(numeric)e.setInputType(8194);e.setFilters(new InputFilter[]{new InputFilter.LengthFilter(numeric?11:80)});e.setText(value);l.addView(e,-1,dp(52));return e;
+ }
+ void sheet(String title,LinearLayout l,Runnable ok){
+  l.setPadding(dp(20),dp(10),dp(20),dp(10));ScrollView sc=new ScrollView(this);sc.addView(l);
+  dialog=new AlertDialog.Builder(this).setTitle(title).setView(sc).setNegativeButton("Cancel",null).setPositiveButton("Continue",null).show();
+  dialog.getButton(-1).setOnClickListener(v->ok.run());
+ }
+ boolean valid(EditText e){if(!e.getText().toString().matches("[0-9]{1,8}([.][0-9]{1,2})?")){e.setError("Enter dollars and cents");return false;}return true;}
+ void record(){record(-1);}
+ void record(int index){
+  LinearLayout l=box(1);EditText amount=input(l,"Amount in USD","",true),note=input(l,"Note","",false);
+  Spinner category=new Spinner(this);category.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,cats));l.addView(category,-1,dp(50));
+  CheckBox income=new CheckBox(this);income.setText("Income (unchecked = expense)");l.addView(income);
+  if(index>=0){org.json.JSONObject old=entries().optJSONObject(index);amount.setText(String.format(Locale.US,"%.2f",Math.abs(old.optLong("cents"))/100.0));income.setChecked(old.optLong("cents")>0);category.setSelection(old.optInt("group"));note.setText(old.optString("note"));}
+  sheet("Manual entry",l,()->{
+   if(!valid(amount))return;long cents=Math.round(num(amount.getText().toString())*100);if(cents<=0){amount.setError("Must be positive");return;}
+   try{org.json.JSONObject r=new org.json.JSONObject();r.put("cents",income.isChecked()?cents:-cents);r.put("note",note.getText().toString());r.put("group",category.getSelectedItemPosition());r.put("day",new java.text.SimpleDateFormat("yyyy-MM-dd",Locale.US).format(new java.util.Date()));org.json.JSONArray rows=entries();if(index>=0){r.put("day",rows.getJSONObject(index).getString("day"));rows.put(index,r);}else rows.put(r);set("ledger",rows.toString());dialog.dismiss();show();}catch(Exception ex){toast("Could not save entry");}
+  });
+ }
+ void activity(){
+  summary();EditText find=new EditText(this);find.setHint("Search category, note or YYYY-MM");add(find,56,12);LinearLayout list=box(1);
+  StringBuilder report=new StringBuilder();Runnable filter=()->{
+   report.setLength(0);list.removeAllViews();org.json.JSONArray a=entries();
+   for(int i=a.length()-1;i>=0;i--){final int id=i;org.json.JSONObject r=a.optJSONObject(i);
+    String title=r.optString("day")+"   "+cats[r.optInt("group")]+"   "+r.optString("note");
+    if(!title.toLowerCase(Locale.ROOT).contains(find.getText().toString().toLowerCase(Locale.ROOT)))continue;
+    String line=title+"\n"+masked(r.optLong("cents")/100.0);report.append(line).append("\n\n");
+    TextView row=label(line,16,Color.WHITE);row.setPadding(0,dp(14),0,dp(14));row.setOnClickListener(v->record(id));row.setOnLongClickListener(v->{dialog=new AlertDialog.Builder(this).setTitle("Delete this entry?").setNegativeButton("Cancel",null).setPositiveButton("Delete",(d,w)->{a.remove(id);set("ledger",a.toString());show();}).show();return true;});list.addView(row,-1,-2);
+   }if(list.getChildCount()==0)list.addView(label("No matching entries",15,muted));
+  };find.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int b,int c){}public void onTextChanged(CharSequence s,int a,int b,int c){}public void afterTextChanged(Editable s){filter.run();}});filter.run();
+  if(!flag("hide"))add(button("Share filtered report",panel,()->{if(report.length()>0&&report.length()<90000)share(report.toString());else toast("Select a smaller set of entries");}),48,10);
+  add(label("Tap to edit · Hold to delete",13,muted),-1,12);add(list,-1,12);
+ }
+ void share(String text){try{startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,text),"Share"));}catch(Exception e){toast("No sharing app available");}}
+ void people(){
+  add(button("Split a bill",accent,()->{LinearLayout l=box(1);EditText sum=input(l,"Bill in USD","",true),count=input(l,"People","2",true);
+   sheet("Split a bill",l,()->{if(!valid(sum))return;String c=count.getText().toString();if(!c.matches("[0-9]{1,2}")||num(c)<2||num(c)>30){count.setError("2 to 30 people");return;}
+    long n=(long)num(c),a=Math.round(num(sum.getText().toString())*100);dialog.dismiss();String s=money((a/n)/100.0)+" each"+(a%n==0?"":" · "+(a%n)+" people add one cent each");
+    dialog=new AlertDialog.Builder(this).setTitle("Split between "+n).setMessage(s).setPositiveButton("Share",(d,w)->share(s+(tag().isEmpty()?"":"\n"+url()))).setNegativeButton("Close",null).show();
+   });}),54,18);
+  if(!tag().isEmpty()){add(button("Share my payment link",panel,()->share(url())),50,10);
+  add(button("Copy link",panel,()->{((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Cash App",url()));toast("Copied");}),48,8);}
+  add(button("＋  Save contact",panel,()->{LinearLayout l=box(1);EditText e=input(l,"Cashtag","",false);sheet("Save contact",l,()->{String s=e.getText().toString().trim().replaceFirst("^[$]","");
+   if(!s.matches("(?=.*[A-Za-z])[A-Za-z0-9]{1,20}")||(","+get("people")+",").toLowerCase(Locale.ROOT).contains(","+s.toLowerCase(Locale.ROOT)+",")){e.setError("Check tag or existing contacts");return;}
+   set("people",get("people").isEmpty()?s:get("people")+","+s);dialog.dismiss();show();});}),50,10);
+  for(String t:get("people").split(","))if(!t.isEmpty()){
+   LinearLayout l=box(0);part(l,button("Pay $"+t,panel,()->{recipient=t;form(1);}),3);part(l,button("Remove",panel,()->{java.util.List<String> all=new java.util.ArrayList<>(java.util.Arrays.asList(get("people").split(",")));all.remove(t);set("people",String.join(",",all));show();}),1.5f);add(l,54,12);}
+ }
+ String recipient="";
+ java.io.File photo(){return new java.io.File(getFilesDir(),"skin"+slot+".jpg");}
+ void studio(){
+  add(button("Surprise me",panel,()->{page=0;choose(new java.util.Random().nextInt(20));}),48,12);
+  add(label("Card studio   /   "+names[slot],22,Color.WHITE),-1,20);
+  add(button("Profile and budget",panel,()->{LinearLayout l=box(1);EditText name=input(l,"Display name",get("alias"),false),pot=input(l,"Savings goal name",get("pot"),false),budget=input(l,"Monthly budget in USD",get("budget"),true);sheet("Preferences",l,()->{if(budget.length()>0&&!valid(budget))return;set("alias",name.getText().toString());set("pot",pot.getText().toString());set("budget",budget.getText().toString());dialog.dismiss();show();});}),50,12);
+  add(button("Choose card artwork",accent,()->{try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE),41);}catch(Exception e){toast("Image picker unavailable");}}),50,12);
+  add(button("Restore original artwork",panel,()->{photo().delete();show();}),48,10);
+  add(button("Theme · "+themes[p.getInt("theme",0)],accent,()->{dialog=new AlertDialog.Builder(this).setTitle("Themes").setItems(themes,(d,n)->{p.edit().putInt("theme",n).apply();show();}).show();}),48,10);
+  for(String[] pair:new String[][]{{"gyro","Tilt with device"},{"hide","Hide totals"},{"still","Reduce motion"},{"quiet","Mute haptics"},{"secure","Block screenshots"}}){String k=pair[0];add(button(pair[1]+(flag(k)?"  ✓":""),panel,()->toggle(k)),48,10);}
+  add(button("Device lock"+(flag("lock")?"  ✓":""),panel,()->{if(flag("lock"))toggle("lock");else unlock();}),50,10);
+  add(button("Releases and updates",panel,()->startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/y2kbeatzz-dot/Buck-me/releases")))),48,14);
+  add(button("Creator and projects",panel,()->{
+   String[] links={"https://github.com/y2kbeatzz-dot","https://y2kbeatzz-dot.github.io/Ksyusha-Portfolio/","https://github.com/y2kbeatzz-dot/VelaVoice","https://github.com/y2kbeatzz-dot/Nevermore","https://github.com/y2kbeatzz-dot/Buck-me/issues"};
+   dialog=new AlertDialog.Builder(this).setTitle("Ksyusha (Ксюша)").setItems(new String[]{"GitHub","Portfolio","VelaVoice","Nevermore","Report an issue"},(d,i)->startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(links[i])))).show();
+  }),48,10);
+  add(label("Buck Me 2.0.0   ·   Ksyusha (Ксюша)",14,muted),-1,20);
+ }
+ void unlock(){
+  KeyguardManager k=(KeyguardManager)getSystemService(KEYGUARD_SERVICE);
+  Intent prompt=k.createConfirmDeviceCredentialIntent("Buck Me","Unlock local records");
+  if(prompt==null){toast("Set up a device screen lock first");return;}
+  authenticating=true;startActivityForResult(prompt,42);
+ }
+ protected void onStop(){super.onStop();if(flag("lock")&&!authenticating){if(dialog!=null)dialog.dismiss();unlocked=false;show();}}
+ protected void onActivityResult(int req,int result,Intent data){
+  super.onActivityResult(req,result,data);
+  if(req==42){authenticating=false;if(result==RESULT_OK){unlocked=true;p.edit().putBoolean("lock",true).apply();}show();return;}
+  if(req!=41||result!=RESULT_OK||data==null||data.getData()==null)return;
+  try{
+   BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;
+   try(java.io.InputStream in=getContentResolver().openInputStream(data.getData())){BitmapFactory.decodeStream(in,null,o);}
+   if(o.outWidth<=0||o.outHeight<=0)throw new java.io.IOException();
+   o.inJustDecodeBounds=false;o.inSampleSize=1;while(Math.max(o.outWidth,o.outHeight)/o.inSampleSize>1600)o.inSampleSize*=2;
+   try(java.io.InputStream in=getContentResolver().openInputStream(data.getData())){Bitmap b=BitmapFactory.decodeStream(in,null,o);if(b==null)throw new java.io.IOException();try(java.io.FileOutputStream stream=new java.io.FileOutputStream(photo())){b.compress(Bitmap.CompressFormat.JPEG,88,stream);}}
+   page=0;show();
+  }catch(Exception e){toast("Unable to load artwork");}
+ }
+
+ boolean touching;
+ SensorManager sensors;
+ protected void onResume(){super.onResume();track();}
+ protected void onPause(){if(sensors!=null)sensors.unregisterListener(this);super.onPause();}
+ void track(){
+  if(sensors==null)sensors=(SensorManager)getSystemService(SENSOR_SERVICE);
+  sensors.unregisterListener(this);
+  if(page==0&&flag("gyro")&&!flag("still")&&(!flag("lock")||unlocked)){
+   Sensor sensor=sensors.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR);
+   if(sensor!=null)sensors.registerListener(this,sensor,SensorManager.SENSOR_DELAY_UI);
+  }
+ }
+ public void onAccuracyChanged(Sensor s,int n){}
+ public void onSensorChanged(SensorEvent e){
+  if(card==null||touching||back||page!=0||Math.abs(card.getRotationY())>25)return;
+  float[] m=new float[9];SensorManager.getRotationMatrixFromVector(m,e.values);
+  card.setRotationY(m[6]*13);card.setRotationX(m[8]*9);
+ }
+ void inspectCard(){
+  if(card==null||card.getWidth()==0)return;
+  Bitmap b=Bitmap.createBitmap(card.getWidth(),card.getHeight(),Bitmap.Config.ARGB_8888);
+  card.draw(new Canvas(b));ImageView image=new ImageView(this);image.setImageBitmap(b);image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+  dialog=new AlertDialog.Builder(this,android.R.style.Theme_Material_NoActionBar_Fullscreen).setView(image).setPositiveButton("Close",null).show();
  }
 }

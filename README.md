@@ -2,6 +2,19 @@
 
 Independent native mobile companion by Ksyusha (Ксюша). Original artwork and interface. Unaffiliated with Rockstar Games or Cash App.
 
-Android uses Java and iPhone uses SwiftUI. Drag a card to tilt, tap to reveal your payment QR, and switch between three local card slots. Each stores a nickname and optional last four only. Enter your own public Cashtag before sharing. Check the recipient and amount in Cash App before paying. Requests share a message. The savings goal is a personal tracker, and changing it never moves funds. Settings are local to the device.
+Android uses Java and iPhone uses SwiftUI. Drag a card to tilt, tap to reveal your payment QR, and switch between twenty local card slots. Each stores a nickname and optional last four only. Enter your own public Cashtag before sharing. Check the recipient and amount in Cash App before paying. Requests share a message. The savings goal is a personal tracker, and changing it never moves funds. Settings are local to the device.
 
 No bank connection, card issuance, balance sync, payment confirmation or transaction processing. Never enter a full card number, PIN or security code.
+
+
+## Version 2.0.0
+
+Swipe between 20 designs. Drag for perspective, tap for a payment QR, or hold for inspection. Studio includes 16 accent palettes, personal artwork, privacy preferences, optional sensor tilt, and creator links. Tap the wordmark seven times for the signature design.
+
+Activity provides editable manual entries, search, monthly category bars, budget tracking and report sharing. People includes local Cashtags and bill splitting. Money amounts are USD. Review the recipient in Cash App before paying. These are personal records, not verified statements. Device authentication gates the interface. Local preferences have no additional application-level encryption.
+
+See [build instructions](BUILD.md). The APK is test-signed with a fresh local key on each CI run. Replacing it can require uninstalling the previous build and losing its local data. The IPA requires your own signing.
+
+## Scope
+
+This version does not include bank linking or card issuance, cloud accounts, shared sync, device transfers, receipt OCR, bank receipts, scheduled notifications, widgets, watch apps or community services. No card PIN or full card number is needed.

@@ -4,7 +4,7 @@ cd "$(dirname "$0")"
 B="${BUILD_TOOLS:-$ANDROID_HOME/build-tools/35.0.0}"
 A="${ANDROID_JAR:-$ANDROID_HOME/platforms/android-35/android.jar}"
 mkdir -p out/{classes,dex,gen}
-"$B/aapt2" compile --dir res -o out/res.zip
+"$B/aapt2" compile --no-crunch --dir res -o out/res.zip
 "$B/aapt2" link -I "$A" --manifest AndroidManifest.xml --java out/gen -o out/base.apk out/res.zip
 [ -f out/qr.jar ] || curl -fsSL https://repo.maven.apache.org/maven2/com/google/zxing/core/3.5.3/core-3.5.3.jar -o out/qr.jar
 if [ -n "${ECJ:-}" ]; then compiler=(java -jar "$ECJ" -1.8 -nowarn); else compiler=(javac -source 8 -target 8); fi

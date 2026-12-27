@@ -10,6 +10,7 @@ targets:
         buildPhase: resources
     settings:
       base:
+        INFOPLIST_KEY_NSMotionUsageDescription: Tilt cards with your device
         INFOPLIST_KEY_NSFaceIDUsageDescription: Unlock your local Buck Me records
         PRODUCT_BUNDLE_IDENTIFIER: com.ksyusha.buckme
         GENERATE_INFOPLIST_FILE: YES
