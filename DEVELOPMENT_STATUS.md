@@ -14,12 +14,13 @@
 - CI/config: .github/workflows/mobile.yml, .gitignore, .github/CODEOWNERS, .github/ISSUE_TEMPLATE/*, .github/pull_request_template.md.
 - Apps/art: Android/MainActivity.java, Android/PaymentHandoff.java, Android/StickerStudio.java, iPhone/BuckMe.swift, iPhone/PaymentHandoff.swift, iPhone/StickerStudio.swift, art.cjs, stickers.cjs.
 - Tests: tests/PaymentHandoffTest.java, tests/swift/main.swift.
-- Website: docs/index.html, docs/style.css, docs/.nojekyll (existing card/icon artwork preserved).
+- Website: docs/index.html, docs/style.css, docs/.nojekyll, docs/stickers/*.png (original generator previews; existing card/icon artwork preserved).
 - Docs: README.md, AGENTS.md, PROJECT_CONTEXT.md, ROADMAP.md, CHANGELOG.md, CONTRIBUTORS.md, BUILDING.md, ARCHITECTURE.md, KNOWN_ISSUES.md, PAYMENT_INTEGRATION.md, DEVELOPMENT_STATUS.md, CONTRIBUTING.md, SECURITY.md.
 
 ## Validation
 - Local: YAML parsed; mobile workflow shell commands passed `bash -n`; art.cjs and stickers.cjs passed Node syntax checks; Android/Wear shell syntax, HTML anchor checks and `git diff --check` passed.
-- Java handoff unit test compiled and passed locally using the installed JDK compiler module; cross-platform 22-theme name/color consistency passed. Swift unit test added to CI but not run locally (no Swift compiler or Android SDK/Xcode). Native builds, artwork rendering and website visual/device checks pending. Do not treat syntax checks as compilation or installation.
+- Java handoff unit test compiled and passed locally using the installed JDK compiler module; cross-platform 22-theme name/color consistency passed. Swift unit test added to CI but not run locally (no Swift compiler or Android SDK/Xcode). Local Node artwork generation succeeded; all six sticker PNGs passed image validation and visual contact-sheet review. Website anchor/image references checked; browser visual verification blocked by unavailable Chromium executable. Native iPhone and physical-device checks pending. Do not treat syntax checks as compilation or installation.
+- [Draft PR #1](https://github.com/y2kbeatzz-dot/Buck-me/pull/1), initial implementation commit `6834ef2`. [CI run 52170763738](https://github.com/y2kbeatzz-dot/Buck-me/actions/runs/52170763738): Android and Wear OS completed successfully; Java tests, builds and artifact uploads succeeded. iOS is queued as of this update. This follow-up changes website/docs only; final PR-head CI must also pass.
 - No v3 release or tag published. CI for this branch/PR must complete before merging. Maintainer must validate physical-device installs, data migration, signing, accessibility, existing features and financial boundaries before release.
 
 ## Next steps
@@ -27,4 +28,4 @@
 2. Confirm and enable Pages source main /docs after review. Confirm collaborator code-review responsibilities and license.
 3. Expand remaining emoji/effects/theme/profile and diagnostics features from ROADMAP.md, then review security/privacy.
 4. Confirm actual payment provider authorization and backend/compliance scope before implementing a sandbox or production payments.
-5. Review open issues and establish milestone/labels with maintainer; complete release gates. No false successes or fake money.
+5. Review tracking issues [#2 release validation](https://github.com/y2kbeatzz-dot/Buck-me/issues/2), [#3 original studio/profile](https://github.com/y2kbeatzz-dot/Buck-me/issues/3), [#4 payment/security](https://github.com/y2kbeatzz-dot/Buck-me/issues/4), [#5 website](https://github.com/y2kbeatzz-dot/Buck-me/issues/5); establish formal milestone with maintainer and complete release gates. No false successes or fake money.
