@@ -4,13 +4,23 @@ cd "$(dirname "$0")"
 B="${BUILD_TOOLS:-$ANDROID_HOME/build-tools/35.0.0}"
 A="${ANDROID_JAR:-$ANDROID_HOME/platforms/android-35/android.jar}"
 mkdir -p out/{classes,dex,gen}
+mkdir -p out/{assets,lib}
+[ -f out/tess.aar ] || curl -fsSL --retry 3 https://repo.maven.apache.org/maven2/com/rmtheis/tess-two/9.1.0/tess-two-9.1.0.aar -o out/tess.aar
+[ -f out/assets/eng.traineddata ] || curl -fsSL --retry 3 https://raw.githubusercontent.com/tesseract-ocr/tessdata/3.04.00/eng.traineddata -o out/assets/eng.traineddata
+echo '99f307367539699e3fddd09e0f27f24af14655c545b7b8ccea29277266c10ad8  out/tess.aar' | sha256sum -c
+echo 'c0515c9f1e0c79e1069fcc05c2b2f6a6841fb5e1082d695db160333c1154f06d  out/assets/eng.traineddata' | sha256sum -c
+unzip -qo out/tess.aar classes.jar 'jni/*' -d out
+cp -R out/jni/* out/lib/
+cp LICENSE-ZXing.txt out/assets/Apache-2.0.txt
+echo "tess-two 9.1.0 and Tesseract OCR English data 3.04.00, Apache-2.0. ZXing 3.5.3, Apache-2.0." > out/assets/NOTICE.txt
 "$B/aapt2" compile --no-crunch --dir res -o out/res.zip
-"$B/aapt2" link -I "$A" --manifest AndroidManifest.xml --java out/gen -o out/base.apk out/res.zip
+"$B/aapt2" link -A out/assets -I "$A" --manifest AndroidManifest.xml --java out/gen -o out/base.apk out/res.zip
 [ -f out/qr.jar ] || curl -fsSL https://repo.maven.apache.org/maven2/com/google/zxing/core/3.5.3/core-3.5.3.jar -o out/qr.jar
 if [ -n "${ECJ:-}" ]; then compiler=(java -jar "$ECJ" -1.8 -nowarn); else compiler=(javac -source 8 -target 8); fi
-"${compiler[@]}" -encoding UTF-8 -cp "$A:out/qr.jar" -d out/classes MainActivity.java out/gen/com/ksyusha/buckme/R.java
-"$B/d8" --min-api 26 --lib "$A" --output out/dex $(find out/classes -name '*.class') out/qr.jar
+"${compiler[@]}" -encoding UTF-8 -cp "$A:out/qr.jar:out/classes.jar" -d out/classes *.java out/gen/com/ksyusha/buckme/R.java
+"$B/d8" --min-api 26 --lib "$A" --output out/dex $(find out/classes -name '*.class') out/qr.jar out/classes.jar
 cd out
+zip -qr base.apk lib
 zip -qj base.apk dex/classes.dex
 "$B/zipalign" -f 4 base.apk aligned.apk
 [ -f debug.jks ] || keytool -genkeypair -keystore debug.jks -storepass android -keypass android -alias buck -keyalg RSA -validity 3650 -dname CN=BuckMe

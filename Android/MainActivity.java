@@ -40,7 +40,7 @@ public class MainActivity extends Activity implements SensorEventListener {
  TextView button(String s,int color,Runnable act){TextView b=label(s,15,color==lime?bg:Color.WHITE);b.setGravity(17);b.setBackground(shape(color,18));b.setOnClickListener(v->{if(!flag("quiet"))v.performHapticFeedback(1);act.run();});return b;}
  void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
  public void onCreate(Bundle b){
-  super.onCreate(b);p=getSharedPreferences("deck",0);slot=p.getInt("slot",0);show();
+  super.onCreate(b);p=getSharedPreferences("deck",0);slot=p.getInt("slot",0);page=Math.max(0,Math.min(2,getIntent().getIntExtra("tab",0)));readLedger();show();
  }
  String money(double d){return String.format(Locale.US,"$%,.2f",d);}
  double num(String s){return s.isEmpty()?0:Double.parseDouble(s);}
@@ -50,6 +50,7 @@ public class MainActivity extends Activity implements SensorEventListener {
   if(flag("secure")||flag("lock"))getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
   if(flag("lock")&&!unlocked){add(button("Unlock Buck Me",lime,()->unlock()),58,60);return;}
   accent=new int[]{0xff7536e9,0xff9945ff,0xffda4162,0xff008565,0xff14768c,0xff4157ed,0xff24242c,0xff882039,0xff9462c3,0xff477daa,0xffbe38aa,0xff007f96,0xffd53d92,0xff19734a,0xffbd510d,0xffa137ce}[p.getInt("theme",0)];
+  if(blocked){add(button("Ledger unavailable · retry",lime,()->{readLedger();show();}),58,50);return;}
   LinearLayout head=box(0);TextView logo=label("Buck Me",34,Color.WHITE);logo.setTypeface(Typeface.create("sans-serif-black",3));logo.setLetterSpacing(-.06f);logo.setOnClickListener(v->{if(++taps==7){taps=0;page=0;choose(19);toast("Ксюша ✦");}});part(head,logo,2);part(head,button("Edit card",panel,()->form(0)),1);add(head,50,0);
   nav();if(page==1){activity();return;}if(page==2){people();return;}if(page==3){studio();return;}
   if(!get("alias").isEmpty())add(label(get("alias")+"   "+get("pronouns"),20,Color.WHITE),-1,12);if(!get("bio").isEmpty())add(label(get("bio"),14,muted),-1,4);
@@ -69,6 +70,7 @@ public class MainActivity extends Activity implements SensorEventListener {
   }),48,14);
   LinearLayout actions=box(0);part(actions,button("↗  Pay",lime,()->form(1)),1);part(actions,button("↙  Request",accent,()->form(2)),1);add(actions,60,22);
   add(button("Show my QR   /   Flip card",panel,()->{if(tag().isEmpty())form(0);else flip();}),50,10);
+  add(button("Tap to pay   ·   Wallet & Cash App",panel,()->wallet()),48,10);
   summary();
   add(button("Savings   /   "+buckets[bucket()],panel,()->{dialog=new AlertDialog.Builder(this).setTitle("Savings pots").setItems(buckets,(d,i)->{p.edit().putInt("bucket",i).apply();show();}).show();}),48,16);
   double all=0;for(int i=0;i<buckets.length;i++)all+=num(p.getString(i==0?"saved":"saved"+i,""));
@@ -117,7 +119,7 @@ public class MainActivity extends Activity implements SensorEventListener {
  void set(String k,String v){p.edit().putString(actual(k),v).apply();}
  String month(){return new java.text.SimpleDateFormat("yyyy-MM",Locale.US).format(new java.util.Date());}
  org.json.JSONArray entries(){
-  try{return new org.json.JSONArray(get("ledger"));}catch(Exception e){return new org.json.JSONArray();}
+  try{return new org.json.JSONArray(plaintext);}catch(Exception e){return new org.json.JSONArray();}
  }
  void nav(){
   LinearLayout tabs=box(0);int i=0;
@@ -160,13 +162,18 @@ public class MainActivity extends Activity implements SensorEventListener {
   LinearLayout l=box(1);EditText amount=input(l,"Amount in USD","",true),note=input(l,"Note","",false);
   Spinner category=new Spinner(this);category.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,cats));l.addView(category,-1,dp(50));
   CheckBox income=new CheckBox(this);income.setText("Income (unchecked = expense)");l.addView(income);
+  if(index<0&&!scanNote.isEmpty()){note.setText(scanNote);amount.setText(scanSum);scanNote="";scanSum="";}
   if(index>=0){org.json.JSONObject old=entries().optJSONObject(index);amount.setText(String.format(Locale.US,"%.2f",Math.abs(old.optLong("cents"))/100.0));income.setChecked(old.optLong("cents")>0);category.setSelection(old.optInt("group"));note.setText(old.optString("note"));}
   sheet("Manual entry",l,()->{
    if(!valid(amount))return;long cents=Math.round(num(amount.getText().toString())*100);if(cents<=0){amount.setError("Must be positive");return;}
-   try{org.json.JSONObject r=new org.json.JSONObject();r.put("cents",income.isChecked()?cents:-cents);r.put("note",note.getText().toString());r.put("group",category.getSelectedItemPosition());r.put("day",new java.text.SimpleDateFormat("yyyy-MM-dd",Locale.US).format(new java.util.Date()));org.json.JSONArray rows=entries();if(index>=0){r.put("day",rows.getJSONObject(index).getString("day"));rows.put(index,r);}else rows.put(r);set("ledger",rows.toString());dialog.dismiss();show();}catch(Exception ex){toast("Could not save entry");}
+   try{org.json.JSONObject r=new org.json.JSONObject();r.put("cents",income.isChecked()?cents:-cents);r.put("note",note.getText().toString());r.put("group",category.getSelectedItemPosition());r.put("day",new java.text.SimpleDateFormat("yyyy-MM-dd",Locale.US).format(new java.util.Date()));org.json.JSONArray rows=entries();if(index>=0){r.put("day",rows.getJSONObject(index).getString("day"));rows.put(index,r);}else rows.put(r);saveLedger(rows.toString());dialog.dismiss();show();}catch(Exception ex){toast("Could not save entry");}
   });
  }
  void activity(){
+  add(button(scanNote.isEmpty()?"Scan receipt from photos":"Review receipt",accent,()->{
+   if(!scanNote.isEmpty()){reviewScan();return;}
+   try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE),93);}catch(Exception e){toast("Image picker unavailable");}
+  }),50,12);
   summary();EditText find=new EditText(this);find.setHint("Search category, note or YYYY-MM");add(find,56,12);LinearLayout list=box(1);
   StringBuilder report=new StringBuilder();Runnable filter=()->{
    report.setLength(0);list.removeAllViews();org.json.JSONArray a=entries();
@@ -174,7 +181,7 @@ public class MainActivity extends Activity implements SensorEventListener {
     String title=r.optString("day")+"   "+cats[r.optInt("group")]+"   "+r.optString("note");
     if(!title.toLowerCase(Locale.ROOT).contains(find.getText().toString().toLowerCase(Locale.ROOT)))continue;
     String line=title+"\n"+masked(r.optLong("cents")/100.0);report.append(line).append("\n\n");
-    TextView row=label(line,16,Color.WHITE);row.setPadding(0,dp(14),0,dp(14));row.setOnClickListener(v->record(id));row.setOnLongClickListener(v->{dialog=new AlertDialog.Builder(this).setTitle("Delete this entry?").setNegativeButton("Cancel",null).setPositiveButton("Delete",(d,w)->{a.remove(id);set("ledger",a.toString());show();}).show();return true;});list.addView(row,-1,-2);
+    TextView row=label(line,16,Color.WHITE);row.setPadding(0,dp(14),0,dp(14));row.setOnClickListener(v->record(id));row.setOnLongClickListener(v->{dialog=new AlertDialog.Builder(this).setTitle("Delete this entry?").setNegativeButton("Cancel",null).setPositiveButton("Delete",(d,w)->{a.remove(id);try{saveLedger(a.toString());show();}catch(Exception err){toast("Entry preserved");}}).show();return true;});list.addView(row,-1,-2);
    }if(list.getChildCount()==0)list.addView(label("No matching entries",15,muted));
   };find.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int b,int c){}public void onTextChanged(CharSequence s,int a,int b,int c){}public void afterTextChanged(Editable s){filter.run();}});filter.run();
   if(!flag("hide"))add(button("Share filtered report",panel,()->{if(report.length()>0&&report.length()<90000)share(report.toString());else toast("Select a smaller set of entries");}),48,10);
@@ -182,6 +189,7 @@ public class MainActivity extends Activity implements SensorEventListener {
  }
  void share(String text){try{startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,text),"Share"));}catch(Exception e){toast("No sharing app available");}}
  void people(){
+  add(button("Cash App & Google Wallet",panel,()->wallet()),50,12);
   add(button("Split a bill",accent,()->{LinearLayout l=box(1);EditText sum=input(l,"Bill in USD","",true),count=input(l,"People","2",true);
    sheet("Split a bill",l,()->{if(!valid(sum))return;String c=count.getText().toString();if(!c.matches("[0-9]{1,2}")||num(c)<2||num(c)>30){count.setError("2 to 30 people");return;}
     long n=(long)num(c),a=Math.round(num(sum.getText().toString())*100);dialog.dismiss();String s=money((a/n)/100.0)+" each"+(a%n==0?"":" · "+(a%n)+" people add one cent each");
@@ -201,6 +209,18 @@ public class MainActivity extends Activity implements SensorEventListener {
  String recipient="";
  java.io.File photo(){return new java.io.File(getFilesDir(),"skin"+slot+".jpg");}
  void studio(){
+  add(button("3D foil viewer",accent,()->{
+   Bitmap image=photo().exists()?BitmapFactory.decodeFile(photo().getPath()):null;
+   if(image==null)image=BitmapFactory.decodeResource(getResources(),getResources().getIdentifier("coast"+slot,"drawable",getPackageName()));
+   Prism mesh=new Prism(this,image,p.getInt("foil",65)/100f);
+   dialog=new AlertDialog.Builder(this,android.R.style.Theme_Material_NoActionBar_Fullscreen).setView(mesh).setPositiveButton("Close",null).show();
+   dialog.setOnDismissListener(d->mesh.onPause());
+  }),48,12);
+  add(button("Foil intensity · "+p.getInt("foil",65)+"%",panel,()->{
+   SeekBar bar=new SeekBar(this);bar.setMax(100);bar.setProgress(p.getInt("foil",65));
+   dialog=new AlertDialog.Builder(this).setTitle("Foil intensity").setView(bar).setPositiveButton("Save",(d,w)->{p.edit().putInt("foil",bar.getProgress()).apply();show();}).show();
+  }),48,10);
+  add(button("Schedule reminders",panel,()->reminders()),50,12);
   add(button("Surprise me",panel,()->{page=0;choose(new java.util.Random().nextInt(20));}),48,12);
   add(label("Card studio   /   "+names[slot],22,Color.WHITE),-1,20);
   add(button("Profile and budget",panel,()->{LinearLayout l=box(1);EditText name=input(l,"Display name",get("alias"),false),bio=input(l,"Bio",get("bio"),false),pronouns=input(l,"Pronouns",get("pronouns"),false),pot=input(l,"Savings goal name",get("pot"),false),budget=input(l,"Monthly budget in USD",get("budget"),true);sheet("Preferences",l,()->{if(budget.length()>0&&!valid(budget))return;set("alias",name.getText().toString());set("bio",bio.getText().toString());set("pronouns",pronouns.getText().toString());set("pot",pot.getText().toString());set("budget",budget.getText().toString());dialog.dismiss();show();});}),50,12);
@@ -210,11 +230,20 @@ public class MainActivity extends Activity implements SensorEventListener {
   for(String[] pair:new String[][]{{"noXP","Disable achievements"},{"gyro","Tilt with device"},{"hide","Hide totals"},{"still","Reduce motion"},{"quiet","Mute haptics"},{"secure","Block screenshots"}}){String k=pair[0];add(button(pair[1]+(flag(k)?"  ✓":""),panel,()->toggle(k)),48,10);}
   add(button("Device lock"+(flag("lock")?"  ✓":""),panel,()->{if(flag("lock"))toggle("lock");else unlock();}),50,10);
   add(button("Releases and updates",panel,()->startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/y2kbeatzz-dot/Buck-me/releases")))),48,14);
+  add(button("Share design code",panel,()->share("BM1-"+slot+"-"+p.getInt("theme",0)+"-"+p.getInt("foil",65))),48,10);
+  add(button("Import design code",panel,()->{
+   LinearLayout l=box(1);EditText e=input(l,"Code without personal artwork","",false);
+   sheet("Import preset",l,()->{
+    String code=e.getText().toString().trim();
+    if(!code.matches("BM1-([0-9]|1[0-9])-([0-9]|1[0-5])-([0-9]{1,2}|100)")){e.setError("Invalid design code");return;}
+    String[] fields=code.split("-");dialog.dismiss();p.edit().putInt("theme",Integer.parseInt(fields[2])).putInt("foil",Integer.parseInt(fields[3])).apply();page=0;choose(Integer.parseInt(fields[1]));
+   });
+  }),48,10);
   add(button("Creator and projects",panel,()->{
    String[] links={"https://github.com/y2kbeatzz-dot","https://y2kbeatzz-dot.github.io/Ksyusha-Portfolio/","https://github.com/y2kbeatzz-dot/VelaVoice","https://github.com/y2kbeatzz-dot/Nevermore","https://github.com/y2kbeatzz-dot/Buck-me/issues"};
    dialog=new AlertDialog.Builder(this).setTitle("Ksyusha (Ксюша)").setItems(new String[]{"GitHub","Portfolio","VelaVoice","Nevermore","Report an issue"},(d,i)->startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(links[i])))).show();
   }),48,10);
-  add(label("Buck Me 2.0.0   ·   Ksyusha (Ксюша)",14,muted),-1,20);
+  add(label("Buck Me 2.1.0   ·   Ksyusha (Ксюша)",14,muted),-1,20);
  }
  void unlock(){
   KeyguardManager k=(KeyguardManager)getSystemService(KEYGUARD_SERVICE);
@@ -225,6 +254,7 @@ public class MainActivity extends Activity implements SensorEventListener {
  protected void onStop(){super.onStop();if(flag("lock")&&!authenticating){if(dialog!=null)dialog.dismiss();unlocked=false;show();}}
  protected void onActivityResult(int req,int result,Intent data){
   super.onActivityResult(req,result,data);
+  if(req==93&&result==RESULT_OK&&data!=null&&data.getData()!=null){scan(data.getData());return;}
   if(req==42){authenticating=false;if(result==RESULT_OK){unlocked=true;p.edit().putBoolean("lock",true).apply();}show();return;}
   if(req!=41||result!=RESULT_OK||data==null||data.getData()==null)return;
   try{
@@ -261,4 +291,76 @@ public class MainActivity extends Activity implements SensorEventListener {
   card.draw(new Canvas(b));ImageView image=new ImageView(this);image.setImageBitmap(b);image.setScaleType(ImageView.ScaleType.FIT_CENTER);
   dialog=new AlertDialog.Builder(this,android.R.style.Theme_Material_NoActionBar_Fullscreen).setView(image).setPositiveButton("Close",null).show();
  }
+ String plaintext="[]";
+ boolean blocked;
+ void readLedger(){
+  try{
+   String v=p.getString("sealedLedger",null);
+   if(v!=null)plaintext=Vault.open(v);
+   else if(p.contains("ledger"))saveLedger(p.getString("ledger","[]"));
+   new org.json.JSONArray(plaintext);
+   blocked=false;
+  }catch(Exception e){blocked=true;}
+ }
+ void saveLedger(String s){
+  try{
+   new org.json.JSONArray(s);
+   String v=Vault.seal(s);
+   if(!s.equals(Vault.open(v))||!p.edit().putString("sealedLedger",v).remove("ledger").commit())throw new java.io.IOException();
+   plaintext=s;
+  }catch(Exception e){toast("Could not save securely");throw new IllegalStateException(e);}
+ }
+ void app(String pkg){
+  Intent it=getPackageManager().getLaunchIntentForPackage(pkg);
+  if(it==null)it=new Intent(Intent.ACTION_VIEW,Uri.parse("https://play.google.com/store/apps/details?id="+pkg));
+  try{startActivity(it);}catch(Exception ex){toast("No app or store available");}
+ }
+ void wallet(){
+  dialog=new AlertDialog.Builder(this).setTitle("Tap to pay").setMessage("Add your eligible Cash App Card to Google Wallet and verify it there. Turn on NFC, choose the card, unlock your phone and hold it near the reader. Buck Me artwork cannot pay at terminals. If an app is missing, its store page opens.").setPositiveButton("Google Wallet",(d,w)->app("com.google.android.apps.walletnfcrel")).setNeutralButton("Cash App",(d,w)->app("com.squareup.cash")).setNegativeButton("Close",null).show();
+ }
+ void reminders(){
+  if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0){requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},101);return;}
+  String[] lines=Reminder.names.clone();
+  for(int i=0;i<lines.length;i++){int n=p.getInt("alarm"+i,-1);if(n>=0)lines[i]+=String.format(Locale.US,"   %d:%02d %s",((n/60+11)%12)+1,n%60,n>=720?"PM":"AM");}
+  dialog=new AlertDialog.Builder(this).setTitle("Daily reminders · approximate").setItems(lines,(d,i)->{
+   TimePickerDialog t=new TimePickerDialog(this,(picker,h,m)->{Reminder.schedule(this,i,h,m);p.edit().putInt("alarm"+i,h*60+m).apply();toast("Daily reminder scheduled");},9,0,false);
+   t.setButton(-3,"Turn off",(w,n)->{getSystemService(AlarmManager.class).cancel(Reminder.alarm(this,i));p.edit().remove("alarm"+i).apply();toast("Reminder off");});
+   dialog=t;t.show();
+  }).show();
+ }
+ public void onRequestPermissionsResult(int req,String[] names,int[] grants){super.onRequestPermissionsResult(req,names,grants);if(req==101&&grants.length>0&&grants[0]==0)reminders();}
+ String scanNote="",scanSum="";
+ boolean reading=false;
+ void scan(Uri uri){
+  if(reading)return;
+  reading=true;toast("Reading receipt on this device…");
+  new Thread(()->{
+   String text="";
+   try{
+    java.io.File folder=new java.io.File(getFilesDir(),"tessdata");folder.mkdirs();
+    java.io.File model=new java.io.File(folder,"eng.traineddata");
+    if(!model.exists()){
+     java.io.File tmp=new java.io.File(folder,"eng.tmp");
+     try(java.io.InputStream s=getAssets().open("eng.traineddata");java.io.FileOutputStream out=new java.io.FileOutputStream(tmp)){
+      byte[] buf=new byte[65536];int got;while((got=s.read(buf))>0)out.write(buf,0,got);
+     }if(!tmp.renameTo(model))throw new java.io.IOException();
+    }
+    BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;
+    try(java.io.InputStream in=getContentResolver().openInputStream(uri)){BitmapFactory.decodeStream(in,null,o);}
+    o.inJustDecodeBounds=false;o.inSampleSize=1;while(Math.max(o.outWidth,o.outHeight)/o.inSampleSize>2100)o.inSampleSize*=2;
+    try(java.io.InputStream in=getContentResolver().openInputStream(uri)){
+     Bitmap bitmap=BitmapFactory.decodeStream(in,null,o);if(bitmap==null)throw new java.io.IOException();
+     com.googlecode.tesseract.android.TessBaseAPI api=new com.googlecode.tesseract.android.TessBaseAPI();
+     try{if(api.init(getFilesDir().getAbsolutePath()+"/","eng")){api.setImage(bitmap);text=api.getUTF8Text();}}finally{api.end();}
+    }
+   }catch(Exception|LinkageError e){text="";}
+   String result=text==null?"":text.trim();
+   runOnUiThread(()->{reading=false;if(isFinishing()||isDestroyed())return;
+    if(result.isEmpty()){toast("Could not read receipt. Try a clearer photo.");return;}
+    java.util.regex.Matcher matcher=java.util.regex.Pattern.compile("(?i)\\b(?:total|amount due|balance due)\\b\\D{0,16}([0-9,]+[.][0-9]{2})").matcher(result);
+    scanSum=matcher.find()?matcher.group(1).replace(",",""):"";scanNote=result.split("\n")[0];if(hasWindowFocus()&&(!flag("lock")||unlocked))reviewScan();else {show();toast("Return to Activity to review the scan");}
+   });
+  }).start();
+ }
+ void reviewScan(){if(flag("lock")&&!unlocked)return;toast("Verify the receipt before saving");record();}
 }

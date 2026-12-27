@@ -106,6 +106,8 @@ struct Wallet: View {
     @State var storageIssue = false
     @State var ready = false
     @AppStorage("shine") var shine = 0.65
+    @State var code = ""
+    @State var paySetup = false
     @State var previewMesh = false
     @State var liveMessage = ""
     @State var unlocked = false
@@ -214,6 +216,8 @@ struct Wallet: View {
                     }}
                 }
                 HStack {action("↗ Pay",lime){start(1)};action("↙ Request",violet){start(tag.isEmpty ? 0 : 2)}}
+                action("Tap to pay · Apple Wallet",panel){paySetup = true}
+                    .sheet(isPresented:$paySetup){NavigationStack{PaymentSetup().toolbar{Button("Close"){paySetup = false}}}}
                 action(flipped ? "Show front" : "Show my QR",panel){flip()}
                 HStack{Text("This month").font(.title2.bold());Spacer();Button(hide ? "Reveal":"Hide"){hide.toggle()}}
                 Text(masked(total(month))).font(.largeTitle.bold()).foregroundStyle(lime)
@@ -363,6 +367,16 @@ struct Wallet: View {
                 }
                 Button("Restore original artwork"){try? FileManager.default.removeItem(at:photoURL(slot));revision += 1}
                 Toggle("Tilt with device",isOn:$gyro);Toggle("Haptics",isOn:$vibrate);Toggle("Card motion",isOn:$motion)
+            }
+            Section("Community presets"){
+                ShareLink(item:"BM1-"+String(slot)+"-"+String(theme)+"-"+String(Int(shine*100))){Text("Share design code")}
+                Text("Codes include the built-in design, accent and foil setting only. Your photos and Cashtag stay private.")
+                TextField("Paste BM1 code",text:$code).autocorrectionDisabled()
+                Button("Import preset"){
+                    let f = code.trimmingCharacters(in:.whitespacesAndNewlines).components(separatedBy:"-")
+                    guard f.count == 4, f[0] == "BM1", let a = Int(f[1]),names.indices.contains(a),let b = Int(f[2]),themes.indices.contains(b),let c = Int(f[3]),(0...100).contains(c) else {feedback = "Invalid design code";return}
+                    slot = a;theme = b;shine = Double(c)/100;code = "";flipped = false;tab = 0
+                }
             }
             Section("Privacy"){
                 Toggle("Hide totals",isOn:$hide)

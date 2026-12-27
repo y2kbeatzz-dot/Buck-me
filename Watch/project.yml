@@ -1,0 +1,21 @@
+name: BuckWatch
+targets:
+  BuckWatch:
+    type: application
+    platform: watchOS
+    deploymentTarget: "10.0"
+    sources: [BuckWatch.swift]
+    info:
+      path: Generated/Watch.plist
+      properties:
+        CFBundleDisplayName: Buck Me
+        WKApplication: true
+        WKWatchOnly: true
+        CFBundleShortVersionString: "2.1.0"
+        CFBundleVersion: "4"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ksyusha.buckwatch
+        TARGETED_DEVICE_FAMILY: "4"
+        SDKROOT: watchos
+        SWIFT_VERSION: "5.0"

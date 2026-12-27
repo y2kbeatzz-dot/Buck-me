@@ -1,0 +1,5 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:orientation="horizontal" android:background="#32116A" android:layout_width="match_parent" android:layout_height="match_parent">
+<TextView android:id="@+id/wallet" android:text="Buck Me" android:textColor="#F1FF73" android:textStyle="bold|italic" android:gravity="center" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"/>
+<TextView android:id="@+id/activity" android:text="Activity" android:textColor="#FFFFFF" android:gravity="center" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"/>
+<TextView android:id="@+id/people" android:text="People" android:textColor="#FFFFFF" android:gravity="center" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"/>
+</LinearLayout>
