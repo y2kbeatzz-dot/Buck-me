@@ -71,7 +71,7 @@ struct Wallet: View {
         Button(action:task){Text(title).font(.headline).frame(maxWidth:.infinity,minHeight:50).background(color,in:RoundedRectangle(cornerRadius:17)).foregroundStyle(color == lime ? Color.black : Color.white)}
     }
     var card:some View {
-        Color.clear.aspectRatio(inspect ? 1080.0/660 : 2.05,contentMode:.fit).overlay {
+        Color.clear.aspectRatio(inspect ? 1080.0/660 : 1.86,contentMode:.fit).overlay {
             ZStack {
             skin.rotation3DEffect(.degrees(flipped ? 180 : 0),axis:(0,1,0))
             if !tag.isEmpty {
@@ -206,7 +206,7 @@ struct Wallet: View {
         VStack(spacing:7){
             Button{start(3)} label:{
                 VStack(spacing:7){
-                    BMMascot().frame(maxWidth:.infinity).frame(height:140).background(Color(red:0.97,green:0.92,blue:0.96),in:RoundedRectangle(cornerRadius:14))
+                    BMMascot().frame(maxWidth:.infinity).frame(height:166).background(Color(red:0.97,green:0.92,blue:0.96),in:RoundedRectangle(cornerRadius:14))
                     Text(masked(saved)).font(.title.bold()).foregroundStyle(violet)
                     ProgressView(value:goal > 0 ? min(1,saved/goal) : 0).tint(violet).padding(.horizontal,40)
                     Text(goal <= 0 ? "Set your first goal" : "Goal "+masked(goal)).font(.subheadline)
@@ -227,8 +227,8 @@ struct Wallet: View {
                     BMMark().frame(width:29,height:32).accessibilityLabel("Buck Me").onTapGesture{taps += 1;if taps == 7 {slot = 19;taps = 0;flipped = false}}
                     Spacer()
                     Button{hide.toggle()}label:{Image(systemName:hide ? "eye.slash":"eye").frame(width:44,height:44)}.accessibilityLabel(hide ? "Reveal amounts":"Hide amounts")
-                    Button{start(0)}label:{Label(tag.isEmpty ? "Set up" : "$"+tag,systemImage:"person.crop.circle.fill").lineLimit(1).font(.headline)}
-                }.foregroundStyle(violet)
+                    Button{start(0)}label:{HStack(spacing:-8){Image(systemName:"person.circle.fill").foregroundStyle(.pink);Image(systemName:"person.crop.circle.fill").background(.white,in:Circle())}.font(.title).frame(height:44)}.accessibilityLabel(tag.isEmpty ? "Set up profile" : "$"+tag)
+                }.foregroundStyle(violet).background(Color.white.padding(.horizontal,-20))
                 card.id(revision).modifier(Drift(active:gyro && motion && !flipped && !inspect))
                     .contextMenu {
                         Button("Inspect card"){inspect = true}
@@ -442,7 +442,7 @@ struct Wallet: View {
             }
     }
     var creatorPanel:some View {
-        Section("Buck Me 2.1.0"){
+        Section("Buck Me 2.2.0"){
                 Text("By Ksyusha (Ксюша) · Independent local tracker. No bank synchronization.")
                 Link("Creator on GitHub",destination:URL(string:"https://github.com/y2kbeatzz-dot")!)
                 Link("Portfolio",destination:URL(string:"https://y2kbeatzz-dot.github.io/Ksyusha-Portfolio/")!)
@@ -635,8 +635,8 @@ private struct BMRoot: View {
                         EmptyView()
                     }.foregroundStyle(.white)
                 }.task {
-                    try? await Task.sleep(nanoseconds:750_000_000)
-                    splash = false
+                    try? await Task.sleep(nanoseconds:950_000_000)
+                    withAnimation(.easeOut(duration:0.25)) { splash = false }
                 }
             }
         }
@@ -703,7 +703,7 @@ private struct BMProfilePass: View {
                     return
                 }
                 let pass = try PKPass(data:Data(contentsOf:url))
-                guard pass.passType == .generic, pass.organizationName == "Buck Me",
+                guard pass.passType == .barcode, pass.organizationName == "Buck Me",
                       (pass.localizedValue(forFieldKey:"profile") as? String) == "$"+tag else {
                     notice = "This pass doesn’t match your Buck Me profile."
                     return

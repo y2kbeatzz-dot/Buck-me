@@ -38,20 +38,18 @@ a.fillStyle=metal;a.beginPath();a.roundRect(65,220,125,94,18);a.fill()
 a.strokeStyle='#583b22aa';a.lineWidth=3;a.beginPath();a.roundRect(104,242,47,50,9);a.moveTo(65,266);a.lineTo(104,266);a.moveTo(151,266);a.lineTo(190,266);a.stroke()
 fs.writeFileSync(out+'coast'+i+'.png',c.toBuffer('image/png'))
 }
-let c=createCanvas(1024,1024),a=c.getContext('2d');let sky=a.createLinearGradient(80,0,900,1024)
-;['#220655','#7021dc','#e442bc','#ff865e'].forEach((v,j)=>sky.addColorStop(j/3,v))
-a.fillStyle=sky;a.fillRect(0,0,1024,1024)
-a.save();a.beginPath();a.arc(645,451,310,0,7);a.clip()
-let sun=a.createLinearGradient(0,150,0,740);sun.addColorStop(0,'#ffef89');sun.addColorStop(1,'#fa498b');a.fillStyle=sun
-a.fillRect(300,90,700,310);for(let j=0;j<10;j++)a.fillRect(300,408+38*j,700,33-j*2);a.restore()
-a.save();a.translate(180,475);a.rotate(-.25);a.fillStyle='#29084b';a.fillRect(-16,0,32,650)
-for(let j=0;j<8;j++){a.rotate(.7854);a.beginPath();a.moveTo(0,0);a.quadraticCurveTo(110,-110,236,10);a.quadraticCurveTo(108,-27,0,25);a.fill()}a.restore()
-a.save();a.translate(510,525);a.scale(.85,.85);a.translate(-510,-525)
-a.shadowColor='#2b075e';a.shadowBlur=12;a.shadowOffsetY=28
-a.transform(1,0,-.16,1,85,0);a.lineWidth=94;a.strokeStyle='#2a0958';a.beginPath();a.moveTo(334,760);a.lineTo(334,270);a.lineTo(560,270);a.bezierCurveTo(750,270,750,505,560,505);a.lineTo(334,505);a.lineTo(580,505);a.bezierCurveTo(785,505,785,730,580,730);a.lineTo(334,730);a.lineWidth=145;a.stroke();a.shadowBlur=0;a.shadowOffsetY=0;a.strokeStyle='#ffffff';a.lineWidth=90;a.stroke();a.fillStyle='#edff7c';a.fillRect(450,142,82,130);a.fillRect(450,730,82,140);a.restore();fs.writeFileSync(out+'mark.png',c.toBuffer('image/png'))
+const logo64=fs.readFileSync('iPhone/BuckMe.swift','utf8').match(/let bmLogo = UIImage\(data:Data\(base64Encoded:"([^"]+)"/)[1]
 let icon='iPhone/Assets.xcassets/AppIcon.appiconset/'
 fs.mkdirSync(icon,{recursive:true})
-fs.writeFileSync(icon+'Buck.png',c.toBuffer('image/png'))
+require('@napi-rs/canvas').loadImage(Buffer.from(logo64,'base64')).then(img=>{
+ const tile=createCanvas(1024,1024),ctx=tile.getContext('2d')
+ ctx.fillStyle='#fff'
+ ctx.fillRect(0,0,1024,1024)
+ ctx.drawImage(img,76,0,237,258,176,146,672,732)
+ const png=tile.toBuffer('image/png')
+ fs.writeFileSync(icon+'Buck.png',png)
+ fs.writeFileSync(out+'mark.png',png)
+}).catch(e=>{console.error(e);process.exitCode=1})
 let info={version:1,author:'xcode'}
 fs.writeFileSync(icon+'Contents.json',JSON.stringify({images:[{filename:'Buck.png',idiom:'universal',platform:'ios',size:'1024x1024'}],info}))
 fs.writeFileSync('iPhone/Assets.xcassets/Contents.json',JSON.stringify({info}))

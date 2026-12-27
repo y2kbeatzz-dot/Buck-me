@@ -270,7 +270,7 @@ public class MainActivity extends Activity implements SensorEventListener {
    String[] links={"https://github.com/y2kbeatzz-dot","https://y2kbeatzz-dot.github.io/Ksyusha-Portfolio/","https://github.com/y2kbeatzz-dot/VelaVoice","https://github.com/y2kbeatzz-dot/Nevermore","https://github.com/y2kbeatzz-dot/Buck-me/issues"};
    dialog=new AlertDialog.Builder(this).setTitle("Ksyusha (Ксюша)").setItems(new String[]{"GitHub","Portfolio","VelaVoice","Nevermore","Report an issue"},(d,i)->startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(links[i])))).show();
   }),48,10);
-  add(label("Buck Me 2.1.0   ·   Ksyusha (Ксюша)",14,muted),-1,20);
+  add(label("Buck Me 2.2.0   ·   Ksyusha (Ксюша)",14,muted),-1,20);
  }
  void unlock(){
   KeyguardManager k=(KeyguardManager)getSystemService(KEYGUARD_SERVICE);
