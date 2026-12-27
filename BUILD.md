@@ -1,0 +1,5 @@
+Generate the artwork with Node 22 or newer using `npm install --no-save @napi-rs/canvas@1.2.1 && node art.cjs`.
+
+Android requires a JDK 17+, zip, curl, ANDROID_HOME, platform 35 and Build Tools 35.0.0. Run `bash Android/build.sh`. This makes a test APK using a local debug key in Android/out. Independent builds with new keys cannot update each other in place. Uninstalling removes local settings. ZXing Core 3.5.3 provides QR encoding under Apache 2.0.
+
+On a Mac with Xcode and XcodeGen run `xcodegen generate` then open BuckMe.xcodeproj. Set your signing team before installing on iPhone. The CI IPA is unsigned and requires signing. See the Actions tab for build results.

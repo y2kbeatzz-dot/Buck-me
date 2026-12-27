@@ -1,0 +1,9 @@
+Android/out/
+Android/res/
+node_modules/
+build/
+Payload/
+*.jks
+*.ipa
+*.xcodeproj/
+iPhone/Assets.xcassets/
