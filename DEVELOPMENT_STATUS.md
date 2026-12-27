@@ -1,6 +1,6 @@
 # Development status — 2026-12-27
 
-**Target:** v3.0.0, in progress. **Published baseline:** v2.2.0. **Feature branch:** v3/foundation. Reviewed base: `145d5c53442116187059d9e17d27e1700cddadca`. No open issues or PRs returned at review; main and ios/wallet-dashboard-4bc9fef had the same head. Preserve both.
+**Target:** v3.0.0, in progress. **Stable published baseline:** v2.2.0. **Development prerelease:** v3.0.0-alpha.1. **Feature branch:** v3/foundation. Reviewed base: `145d5c53442116187059d9e17d27e1700cddadca`. No open issues or PRs returned at review; main and ios/wallet-dashboard-4bc9fef had the same head. Preserve both.
 
 ## Completed in this session
 - Inspected current native sources, artwork, build scripts, CI history and release assets. Baseline [CI run 52164522535](https://github.com/y2kbeatzz-dot/Buck-me/actions/runs/52164522535) succeeded for iOS, Android and release. [Run 52162982920](https://github.com/y2kbeatzz-dot/Buck-me/actions/runs/52162982920) showed Android success with iOS cancelled; old iOS per-ref cancellation rule was a likely contributor, not a proven cause of every cancellation.
@@ -30,11 +30,11 @@
 
 ## Repeated hosted macOS allocation failure — follow-up
 - Switched push/tag/manual default for iOS from `macos-15` (ARM) to GitHub's standard `macos-15-intel` runner. ARM remains a manual selection; report allocated architecture, OS, Xcode and SDKs before building. No application source, iOS target platform, version, release gate or Android configuration changed. Both host pools remain capacity-limited; no repository setting can allocate a GitHub runner on demand.
-- Files touched: `.github/workflows/mobile.yml`, `DEVELOPMENT_STATUS.md`, `BUILDING.md`, `KNOWN_ISSUES.md`, `ROADMAP.md`, `CHANGELOG.md`. Local YAML and shell checks passed; fresh Intel CI then succeeded (see preview update below). iOS/watch device installs and signing still unverified. No release or tag published. Avoid re-running successful Android-only jobs unless necessary.
+- Files touched: `.github/workflows/mobile.yml`, `DEVELOPMENT_STATUS.md`, `BUILDING.md`, `KNOWN_ISSUES.md`, `ROADMAP.md`, `CHANGELOG.md`. Local YAML and shell checks passed; fresh Intel CI then succeeded (see preview update below). iOS/watch device installs and signing still unverified. No release or tag had been published at that stage; preview publication is documented below. Avoid re-running successful Android-only jobs unless necessary.
 
 ## Development preview publication (user requested)
 - [Run 52176038287](https://github.com/y2kbeatzz-dot/Buck-me/actions/runs/52176038287) at `fa50c4093b5a6b0101441d1e9b016f220a68e075` passed Intel iPhone and watchOS builds, Android and Wear OS, both handoff tests, and all package uploads. This is the verified preview source; no version bump, merge or stable release.
-- One-time release preparation branch `release-prep/v3.0.0-alpha.1` packages only those successful artifacts, validates archive integrity and generates checksums before publishing `v3.0.0-alpha.1` as a prerelease, not Latest. Existing package metadata remains 2.2.0. Publication job must finish successfully and release assets must be verified; physical-device, signing and migration gates remain for stable v3.
+- One-time release preparation branch `release-prep/v3.0.0-alpha.1` packages only those successful artifacts, validates archive integrity and generates checksums before publishing `v3.0.0-alpha.1` as a prerelease, not Latest. Existing package metadata remains 2.2.0. [Publication run 52178884484](https://github.com/y2kbeatzz-dot/Buck-me/actions/runs/52178884484) completed successfully. [v3.0.0-alpha.1](https://github.com/y2kbeatzz-dot/Buck-me/releases/tag/v3.0.0-alpha.1) is publicly published as a prerelease (not a draft), points to the exact CI-tested source SHA, and contains Android APK, unsigned iPhone IPA, Wear APK, unsigned watchOS ZIP and SHA256SUMS.txt. GitHub Release API confirmed all five assets. Physical-device, signing and migration gates remain for stable v3.
 - This branch changes only isolated release-publishing configuration and status documentation. Main and the feature PR are not merged or overwritten.
 
 ## Next steps
