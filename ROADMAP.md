@@ -5,7 +5,8 @@
 - [x] Persistent project and collaboration documentation; explicit safe payment boundary.
 - [x] Independent non-cancelling mobile builds, artifact retention, tagged draft release gate.
 - [x] Cross-platform public profile URL validation and CI unit tests.
-- [ ] Validate the new PR on actual CI and physical iOS/Android/watch devices; verify migration.
+- [x] Validate the initial v3 foundation in CI (run 52171249455).
+- [ ] Validate updated action versions and optional Intel runner on CI; test physical iOS/Android/watch devices and migration.
 
 ## Milestone B — original visual identity
 - [x] Initial six original cosmetic stickers, local search and favorites, finite previews.

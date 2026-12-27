@@ -5,6 +5,7 @@
 - Added original six-sticker preview library with search/favorites, six appended themes and motion-intensity controls.
 - Added contributor credits, public website source and persistent development docs.
 - Cash App handoff validates the public tag; no new payment processing.
+- Added manual alternate macOS runner and platform-only retry; migrated CI actions to Node 24-compatible runtimes after GitHub hosted-runner allocation failed and a subsequent run succeeded.
 
 ## v2.2.0
 Existing release: redesigned checking/savings cards, purple launch screen, original artwork, experimental watch apps and QR pass tools. Builds validated in CI, not documented as physical-device tested.

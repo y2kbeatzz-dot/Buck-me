@@ -1,6 +1,6 @@
 # Known issues and limitations
 
-- Latest baseline v2.2.0 CI ran successfully; earlier iOS jobs cancelled. New CI is unverified until a real run completes. No physical device validation in this session.
+- v3 foundation run 52170763738 failed because a hosted macOS runner was not acquired; Android succeeded. Run 52171249455 then passed both platforms and experimental wearables. Updated workflow action versions/manual runner fallback require fresh CI; hosted capacity is outside repository control. Physical-device validation remains pending.
 - Android debug signing keys change on fresh runners; unsigned iPhone/widget/watch packages require authorized signing. Uninstall can destroy data. Stable production signing and encrypted restore are not implemented.
 - The local manual ledger is encrypted but other settings/profile/contacts/images are not fully covered. Full account/session/backend controls do not exist.
 - Cash App links only (not real payment execution): no provider credentials, backend, merchant authorization, verified receipt, status, bank link or live balance.
