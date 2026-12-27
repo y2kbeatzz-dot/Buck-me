@@ -79,3 +79,14 @@ fs.writeFileSync('iPhone/Assets.xcassets/Contents.json',JSON.stringify({info}))
  ctx.beginPath();for(let i=0;i<8;i++){let d=i%2?r*.3:r;ctx.lineTo(x+d*Math.cos(i*Math.PI/4),y+d*Math.sin(i*Math.PI/4))}ctx.fillStyle='#ae69fa';ctx.fill()}
  fs.writeFileSync(out+'piggy.png',canvas.toBuffer('image/png'))
 }
+
+ // Package artwork explicitly for the iPhone asset compiler.
+ for (const key of ['piggy', ...Array.from({length:20}, (_,n)=>'coast'+n)]) {
+   const dir = 'iPhone/Assets.xcassets/bm_'+key+'.imageset/'
+   fs.mkdirSync(dir,{recursive:true})
+   fs.copyFileSync(out+key+'.png',dir+key+'.png')
+   fs.writeFileSync(dir+'Contents.json',JSON.stringify({
+     images:[{idiom:'universal',filename:key+'.png',scale:'1x'}],
+     info:{version:1,author:'xcode'}
+   }))
+ }
