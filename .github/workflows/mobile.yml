@@ -5,7 +5,9 @@ permissions:
 jobs:
   ios:
     runs-on: macos-15
-    concurrency: buckme-ios-210-release
+    concurrency:
+      group: buckme-ios-210-release
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@v4
       - run: npm install --no-save @napi-rs/canvas@1.2.1 && node art.cjs
