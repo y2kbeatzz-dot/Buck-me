@@ -4,8 +4,8 @@ permissions:
   contents: read
 jobs:
   ios:
-    runs-on: macos-latest
-    concurrency: buckme-ios-21
+    runs-on: macos-15
+    concurrency: buckme-ios-210-release
     steps:
       - uses: actions/checkout@v4
       - run: npm install --no-save @napi-rs/canvas@1.2.1 && node art.cjs
@@ -21,7 +21,7 @@ jobs:
           name: BuckMe-iPhone-unsigned
           path: BuckMe-unsigned.ipa
   watch:
-    runs-on: macos-latest
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - run: |
@@ -76,7 +76,7 @@ jobs:
           unzip -tq BuckMe-2.1.0.apk
           unzip -tq BuckMe-2.1.0-unsigned.ipa
           sha256sum BuckMe-* BuckWatch-unsigned.zip > SHA256SUMS.txt
-          gh release create v2.1.0 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Buck Me v2.1.0" --notes "Wallet setup and Cash App shortcuts, device-key encrypted activity ledger, photo receipt recognition, reminders, widgets, Live Activities on supported iPhones, interactive 3D foil viewer and shareable BM1 design codes. Standalone watch builds are experimental. BuckWatch is an unsigned developer app bundle, not an iPhone install. Only the real payment card in the system wallet can make contactless purchases.
+          gh release create v2.1.0 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Buck Me v2.1.0" --notes "Redesigned checking and savings dashboard, payment review, Wallet setup and Cash App shortcuts, device-key encrypted activity ledger, photo receipt recognition, reminders, widgets, Live Activities on supported iPhones, interactive 3D foil viewer and shareable BM1 design codes. Standalone watch builds are experimental. BuckWatch is an unsigned developer app bundle, not an iPhone install. Only the real payment card in the system wallet can make contactless purchases.
 
           Android APK is test-signed. A previous install signed with another key may need removal, which erases local data. iPhone IPA requires signing before installation. These builds have not been tested on physical devices.
 

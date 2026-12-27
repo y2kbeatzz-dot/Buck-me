@@ -13,20 +13,28 @@ Android uses Java and iPhone uses SwiftUI. Drag a card to tilt, tap to reveal yo
 No bank connection, card issuance, balance sync, payment confirmation or transaction processing. Never enter a full card number, PIN or security code.
 
 
-## Version 2.0.0
+## Version 2.1.0
 
 Swipe between 20 designs. Drag for perspective, tap for a payment QR, or hold for inspection. Studio includes 16 accent palettes, personal artwork, privacy preferences, optional sensor tilt, and creator links. Tap the wordmark seven times for the signature design.
 
-Activity provides editable manual entries, search, monthly category bars, budget tracking and report sharing. People includes local Cashtags and bill splitting. Money amounts are USD. Review the recipient in Cash App before paying. These are personal records, not verified statements. Device authentication gates the interface. Local preferences have no additional application-level encryption.
+Activity provides editable manual entries, search, monthly category bars, budget tracking and report sharing. People includes local Cashtags and bill splitting. Money amounts are USD. Review the recipient in Cash App before paying. These are personal records, not verified statements. Device authentication gates the interface. The manual activity ledger uses AES-GCM with a Keychain or Android Keystore key. Preferences, savings, contacts and images are outside this extra encryption layer.
 
 See [build instructions](BUILD.md). The APK is test-signed with a fresh local key on each CI run. Replacing it can require uninstalling the previous build and losing its local data. The IPA requires your own signing.
 
 ## Scope
 
-This version does not include bank linking or card issuance, cloud accounts, shared sync, device transfers, receipt OCR, bank receipts, scheduled notifications, widgets, watch apps or community services. No card PIN or full card number is needed.
+This version does not include bank linking or card issuance, cloud accounts, shared sync, device transfers, verified receipts or hosted community services. No card PIN or full card number is needed.
 
 Six local savings pots support named goals. Each tracks its own progress. The optional achievement score rewards profile setup, record keeping, budgeting and savings milestones. No money is transferred by these actions.
 
 ### Platform notes
 
-Android uses system device credentials for optional app lock and supports screenshot blocking. iOS uses LocalAuthentication. Device tilt requires compatible sensors. Designs are rendered from layered images with perspective effects, not full 3D meshes. Theme presets adjust accent colors. Some collections share a layout in different colors. The preview above shows the artwork, not screenshots of the running app.
+Android uses system device credentials for optional app lock and supports screenshot blocking. iOS uses LocalAuthentication. Device tilt requires compatible sensors. The dashboard uses perspective effects. Studio renders an interactive 3D card with a foil shader. Theme presets adjust accent colors. Some collections share a layout in different colors. The preview above shows the artwork, not screenshots of the running app.
+
+### New wallet
+
+Checking is the net of all manual entries. Tap the piggy bank to edit your local savings, or the pot name to switch goals. Savings are tracked separately from Checking. Perks shows personal progress. Pay previews a USD amount and Cashtag. The handoff opens the Cash App profile, where you must enter the amount and verify the recipient. Wallet setup helps you use an eligible real card for contactless purchases. Buck Me does not accept taps or provision its designs into a payment wallet.
+
+Choose a receipt photo in Activity and check the suggested values before saving. Studio schedules local reminders and shares BM1 codes for color, design and foil strength. Phone widgets launch shortcuts. On supported iPhones the optional Live Activity displays the selected savings percentage publicly on the Lock Screen. The standalone Wear OS app displays a payment QR. The Apple Watch app stores a Cashtag and calculates bill splits. The watch apps keep their own data.
+
+These experimental packages have build checks only. Back up personal records manually before changing signatures or uninstalling. A shared activity report is plaintext and cannot restore the app.

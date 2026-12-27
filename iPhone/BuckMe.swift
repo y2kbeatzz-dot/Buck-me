@@ -82,7 +82,7 @@ struct Wallet: View {
                     Text(masked(total(rows))).font(.system(size:42,weight:.black,design:.rounded)).lineLimit(1).minimumScaleFactor(0.42).frame(maxWidth:.infinity,alignment:.trailing)
                     Spacer()
                     Label("Checking Account · Manual",systemImage:"creditcard").font(.subheadline.bold()).padding(7).frame(maxWidth:.infinity,alignment:.leading).overlay(Capsule().stroke(.white.opacity(0.7)))
-                    if inspect {Text("••••   "+value("last"))
+                    if inspect {if !value("last").isEmpty {Text("••••   "+value("last"))}
                     Text(value("name").isEmpty ? names[slot] : value("name")).bold().foregroundStyle(lime)}
                 }.frame(maxWidth:.infinity,alignment:.leading).padding(12).background(.black.opacity(0.35))
             }
@@ -234,7 +234,7 @@ struct Wallet: View {
                 savingsTile
                 DisclosureGroup("✦    Perks",isExpanded:$perks){
                     Text(progression ? "★  "+String(xp)+" XP · "+(xp >= 100 ? "Goal champion" : "Saver") : "Progression is off")
-                    Button("Browse designs"){tab = 3}
+                    Button("Browse designs"){tab = 3}.padding(8)
                 }.padding(14).background(.white,in:RoundedRectangle(cornerRadius:13)).foregroundStyle(panel).tint(violet)
                 HStack {action("↗ Pay",lime){start(1)};action("↙ Request",violet){start(tag.isEmpty ? 0 : 2)}}
                 action("Tap to pay · Apple Wallet",panel){paySetup = true}
@@ -285,7 +285,7 @@ struct Wallet: View {
                 Text("Local tracker only. Review payments in Cash App.").font(.footnote).foregroundStyle(.secondary)
                 }.padding().background(panel,in:RoundedRectangle(cornerRadius:20))
             }.padding(.horizontal,16).padding(.bottom,28)
-        }.background(Color(red:0.96,green:0.95,blue:0.98).ignoresSafeArea()).toolbarBackground(.black,for:.tabBar).toolbarBackground(.visible,for:.tabBar)
+        }.background(violet.opacity(0.065).background(Color.white).ignoresSafeArea()).toolbarBackground(.black,for:.tabBar).toolbarBackground(.visible,for:.tabBar)
     }
     var filtered:[Item] {
         (scope == 0 ? rows : month).filter{query.isEmpty || ($0.title+" "+$0.group).localizedCaseInsensitiveContains(query)}.sorted{$0.date > $1.date}
@@ -365,6 +365,10 @@ struct Wallet: View {
     }
     var settings:some View {
         NavigationStack {Form{
+            Section("Preview"){
+                skin.aspectRatio(1080.0/660,contentMode:.fit).clipShape(RoundedRectangle(cornerRadius:16)).id(revision)
+                Picker("Design",selection:$slot){ForEach(names.indices,id: \.self){i in Text(names[i]).tag(i)}}.onChange(of:slot){_ in flipped = false}
+            }
             Section("Tools"){
                 NavigationLink("Reminders"){Reminders()}
                 NavigationLink("Apple Wallet setup"){PaymentSetup()}
