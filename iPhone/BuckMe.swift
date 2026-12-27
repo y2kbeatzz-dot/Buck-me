@@ -1,11 +1,12 @@
 import SwiftUI
+import PassKit
 import CoreMotion
 import PhotosUI
 import LocalAuthentication
 import CoreImage.CIFilterBuiltins
 
 @main struct BuckMe: App {
-    var body: some Scene { WindowGroup { Wallet().preferredColorScheme(.dark) } }
+    var body: some Scene { WindowGroup { BMRoot() } }
 }
 
 struct Wallet: View {
@@ -48,7 +49,7 @@ struct Wallet: View {
     var violet:Color { Color(red:Double((tone >> 16) & 255)/255,green:Double((tone >> 8) & 255)/255,blue:Double(tone & 255)/255) }
     let panel = Color(red:0.16,green:0.11,blue:0.26)
     func value(_ key:String) -> String { UserDefaults.standard.string(forKey:key+String(slot)) ?? "" }
-    func cash(_ n:Double) -> String { n.formatted(.currency(code:"USD")) }
+    func cash(_ n:Double) -> String { n.formatted(.currency(code:"USD").locale(Locale(identifier:"en_US")).precision(.fractionLength(n.rounded() == n ? 0 : 2))) }
     func start(_ n:Int) {
         message = ""
         mode = n
@@ -77,18 +78,24 @@ struct Wallet: View {
             }
             Group {
                 VStack(alignment:.leading){
-                    Text("buckme").font(.headline.bold().italic())
+                    HStack {
+                        Text("buckme").font(.system(size:19,weight:.semibold,design:.rounded))
+                        Spacer()
+                        if !hide && value("last").count == 4 {
+                            Text("•••• "+value("last")).font(.subheadline.monospacedDigit())
+                        }
+                    }
                     Spacer()
                     Text(masked(total(rows))).font(.system(size:42,weight:.black,design:.rounded)).lineLimit(1).minimumScaleFactor(0.42).frame(maxWidth:.infinity,alignment:.trailing)
                     Spacer()
                     Label("Checking Account · Manual",systemImage:"creditcard").font(.subheadline.bold()).padding(7).frame(maxWidth:.infinity,alignment:.leading).overlay(Capsule().stroke(.white.opacity(0.7)))
-                    if inspect {if !value("last").isEmpty {Text("••••   "+value("last"))}
+                    if inspect {
                     Text(value("name").isEmpty ? names[slot] : value("name")).bold().foregroundStyle(lime)}
-                }.frame(maxWidth:.infinity,alignment:.leading).padding(12).background(.black.opacity(0.35))
+                }.frame(maxWidth:.infinity,alignment:.leading).padding(12).foregroundStyle(.white).shadow(color:.black.opacity(0.32),radius:2)
             }
             .modifier(CardTurn(angle:flipped ? 180 : 0,back:false))
             }
-        }.clipShape(RoundedRectangle(cornerRadius:24))
+        }.clipShape(RoundedRectangle(cornerRadius:24)).overlay(RoundedRectangle(cornerRadius:24).stroke(panel,lineWidth:1.4))
         .rotation3DEffect(.degrees(motion ? min(18,max(-18,Double(offset.width)/6)) : 0),axis:(0,1,0))
         .rotation3DEffect(.degrees(motion ? min(16,max(-16,-Double(offset.height)/7)) : 0),axis:(1,0,0))
         .onTapGesture { flip() }
@@ -192,16 +199,16 @@ struct Wallet: View {
         if let custom = UIImage(contentsOfFile:photoURL(slot).path) {
             Color.black.overlay(Image(uiImage:custom).resizable().scaledToFill()).clipped()
               .overlay(LinearGradient(colors:[.black.opacity(0.4),.clear,.black.opacity(0.8)],startPoint:.top,endPoint:.bottom))
-        } else { Image("coast\(slot)").resizable() }
+        } else { BMFace(index:slot) }
     }
     var savingsTile:some View {
         VStack(spacing:7){
             Button{start(3)} label:{
                 VStack(spacing:7){
-                    Image("piggy").resizable().scaledToFit().frame(maxWidth:.infinity,maxHeight:142).background(Color(red:0.96,green:0.93,blue:1),in:RoundedRectangle(cornerRadius:14))
+                    BMMascot().frame(maxWidth:.infinity).frame(height:140).background(Color(red:0.97,green:0.92,blue:0.96),in:RoundedRectangle(cornerRadius:14))
                     Text(masked(saved)).font(.title.bold()).foregroundStyle(violet)
                     ProgressView(value:goal > 0 ? min(1,saved/goal) : 0).tint(violet).padding(.horizontal,40)
-                    Text(goal <= 0 ? "Set your first goal" : saved >= goal ? "Goal reached!" : masked(goal-saved)+" to next goal").font(.subheadline)
+                    Text(goal <= 0 ? "Set your first goal" : "Goal "+masked(goal)).font(.subheadline)
                 }
             }
             Menu {
@@ -209,14 +216,14 @@ struct Wallet: View {
             } label:{
                 HStack {Image(systemName:"tray.full");Text(pot.isEmpty ? buckets[bucket] : pot);Spacer();Image(systemName:"chevron.down")}.padding(10).overlay(Capsule().stroke(.gray.opacity(0.6)))
             }
-        }.buttonStyle(.plain).foregroundStyle(panel).padding(10).background(.white,in:RoundedRectangle(cornerRadius:20)).overlay(RoundedRectangle(cornerRadius:20).stroke(panel,lineWidth:2)).id(goalVersion)
+        }.buttonStyle(.plain).foregroundStyle(panel).padding(10).background(.white,in:RoundedRectangle(cornerRadius:20)).id(goalVersion)
     }
     @State var perks = false
     var dashboard: some View {
         ScrollView {
             VStack(alignment:.leading,spacing:12){
                 HStack {
-                    Text("ƀ").font(.largeTitle.weight(.black).italic()).onTapGesture{taps += 1;if taps == 7 {slot = 19;taps = 0;flipped = false}}
+                    BMMark().frame(width:29,height:32).accessibilityLabel("Buck Me").onTapGesture{taps += 1;if taps == 7 {slot = 19;taps = 0;flipped = false}}
                     Spacer()
                     Button{hide.toggle()}label:{Image(systemName:hide ? "eye.slash":"eye").frame(width:44,height:44)}.accessibilityLabel(hide ? "Reveal amounts":"Hide amounts")
                     Button{start(0)}label:{Label(tag.isEmpty ? "Set up" : "$"+tag,systemImage:"person.crop.circle.fill").lineLimit(1).font(.headline)}
@@ -225,6 +232,7 @@ struct Wallet: View {
                     .contextMenu {
                         Button("Inspect card"){inspect = true}
                         Button("Edit card"){start(0)}
+                        Button("Card artwork"){tab = 3}
                         Button("Customize"){tab = 3}
                         if !tag.isEmpty {Button("Copy link"){UIPasteboard.general.string = "https://cash.app/$"+tag}}
                     }
@@ -237,8 +245,8 @@ struct Wallet: View {
                     Button("Browse designs"){tab = 3}.padding(8)
                 }.padding(14).background(.white,in:RoundedRectangle(cornerRadius:13)).foregroundStyle(panel).tint(violet)
                 HStack {action("↗ Pay",lime){start(1)};action("↙ Request",violet){start(tag.isEmpty ? 0 : 2)}}
-                action("Tap to pay · Apple Wallet",panel){paySetup = true}
-                    .sheet(isPresented:$paySetup){NavigationStack{PaymentSetup().toolbar{Button("Close"){paySetup = false}}}}
+                action("Apple Wallet setup",panel){paySetup = true}
+                    .sheet(isPresented:$paySetup){NavigationStack{BMSetup().toolbar{Button("Close"){paySetup = false}}}}
                 action(flipped ? "Show front" : "Show my QR",panel){flip()}
                 VStack(alignment:.leading,spacing:14){
                 action("Edit card",panel){start(0)}
@@ -247,7 +255,7 @@ struct Wallet: View {
                 ScrollView(.horizontal,showsIndicators:false){
                     HStack {ForEach(names.indices,id:\.self){i in
                         Button {slot = i;flipped = false;if vibrate {UISelectionFeedbackGenerator().selectionChanged()}} label:{
-                            VStack{Image("coast\(i)").resizable().frame(width:79,height:47).clipShape(RoundedRectangle(cornerRadius:10));Text(names[i]).font(.caption.bold())}
+                            VStack{BMFace(index:i,custom:photoURL(i)).frame(width:79,height:47).clipShape(RoundedRectangle(cornerRadius:10));Text(names[i]).font(.caption.bold())}
                             .padding(5).background(i == slot ? violet : panel,in:RoundedRectangle(cornerRadius:14)).foregroundStyle(.white)
                         }
                     }}
@@ -283,9 +291,9 @@ struct Wallet: View {
                     if !liveMessage.isEmpty {Text(liveMessage).font(.caption)}
                 }
                 Text("Local tracker only. Review payments in Cash App.").font(.footnote).foregroundStyle(.secondary)
-                }.padding().background(panel,in:RoundedRectangle(cornerRadius:20))
+                }.padding().background(panel,in:RoundedRectangle(cornerRadius:20)).environment(\.colorScheme,.dark)
             }.padding(.horizontal,16).padding(.bottom,28)
-        }.background(violet.opacity(0.065).background(Color.white).ignoresSafeArea()).toolbarBackground(.black,for:.tabBar).toolbarBackground(.visible,for:.tabBar)
+        }.background(violet.opacity(0.065).background(Color.white).ignoresSafeArea()).toolbarBackground(.white,for:.tabBar).toolbarColorScheme(.light,for:.tabBar).toolbarBackground(.visible,for:.tabBar)
     }
     var filtered:[Item] {
         (scope == 0 ? rows : month).filter{query.isEmpty || ($0.title+" "+$0.group).localizedCaseInsensitiveContains(query)}.sorted{$0.date > $1.date}
@@ -337,7 +345,7 @@ struct Wallet: View {
     }
     var friends:some View {
         NavigationStack {Form{
-            NavigationLink("Tap to pay · Apple Wallet"){PaymentSetup()}
+            NavigationLink("Apple Wallet setup"){BMSetup()}
             Section("Split a bill"){
                 TextField("Total in USD",text:$split).keyboardType(.decimalPad)
                 Stepper("\(count) people",value:$count,in:2...30)
@@ -372,12 +380,12 @@ struct Wallet: View {
     var toolsPanel:some View {
         Section("Tools"){
                 NavigationLink("Reminders"){Reminders()}
-                NavigationLink("Apple Wallet setup"){PaymentSetup()}
+                NavigationLink("Apple Wallet setup"){BMSetup()}
                 Button("3D foil viewer"){previewMesh = true}
                 Slider(value:$shine,in:0...1){Text("Foil strength")}
                 Text("Foil strength · "+String(Int(shine*100))+"%")
             }.fullScreenCover(isPresented:$previewMesh){
-                VStack{Button("Close"){previewMesh = false};Prism(artwork:UIImage(contentsOfFile:photoURL(slot).path) ?? UIImage(named:"coast"+String(slot)) ?? UIImage(),strength:shine);Text("Drag to rotate · Pinch to zoom")}.background(.black)
+                VStack{Button("Close"){previewMesh = false};Prism(artwork:UIImage(contentsOfFile:photoURL(slot).path) ?? UIImage(named:"bm_coast"+String(slot)) ?? UIImage(named:"coast"+String(slot)) ?? UIImage(),strength:shine);Text("Drag to rotate · Pinch to zoom")}.background(.black)
             }
     }
     var profilePanel:some View {
@@ -469,7 +477,7 @@ struct Wallet: View {
             }
         }.onAppear{if !ready {loadRecords()}}.onOpenURL{url in
             if url.scheme == "buckme" {tab = ["cards":0,"activity":1,"people":2][url.host ?? ""] ?? 0}
-        }.overlay { if lock && phase != .active { Color.black.ignoresSafeArea() } }.tint(lime).onChange(of:hide){h in if h {if #available(iOS 16.1,*) {Task{try? await LiveGoal.update(bucket,0,0,start:true);liveMessage = ""}}}}.onChange(of:phase){s in
+        }.overlay { if lock && phase != .active { Color.black.ignoresSafeArea() } }.preferredColorScheme(tab == 0 ? .light : .dark).tint(tab == 0 ? violet : lime).onChange(of:hide){h in if h {if #available(iOS 16.1,*) {Task{try? await LiveGoal.update(bucket,0,0,start:true);liveMessage = ""}}}}.onChange(of:phase){s in
             if s == .background {auth?.invalidate();auth = nil;unlocked = false;edit = false;inspect = false}
         }
     }
@@ -571,5 +579,99 @@ struct Drift: ViewModifier {
         .rotation3DEffect(.degrees(pitch),axis:(1,0,0))
         .onAppear{track()}.onDisappear{manager.stopDeviceMotionUpdates()}
         .onChange(of:scene){_ in track()}.onChange(of:active){_ in track()}
+    }
+}
+
+private struct BMSetup: View {
+    @State private var attempted = false
+    var body: some View {
+        List {
+            Section("Cash App Card") {
+                Text("In Cash App, select your card and look for Add to Apple Pay. Purchases use your Cash App balance. Buck Me only tracks manual entries.")
+                Link("Visit Cash App", destination: URL(string:"https://cash.app/")!)
+            }
+            Section("Add an eligible card") {
+                if PKPassLibrary.isPassLibraryAvailable() && PKPaymentAuthorizationController.canMakePayments() {
+                    Button(attempted ? "Retry Wallet setup" : "Open Apple Wallet setup") {
+                        attempted = true
+                        PKPassLibrary().openPaymentSetup()
+                    }
+                } else {
+                    Text("Apple Pay setup is unavailable on this device. Check your device settings and card eligibility.")
+                }
+                if attempted {
+                    Text("Check Wallet for your card. Buck Me cannot confirm whether it was added.")
+                }
+                Text("If setup doesn’t open, go to Wallet, tap +, choose Debit or Credit Card and complete issuer verification. Enter card details only in Wallet or Cash App.")
+                Link("Troubleshoot with Apple",destination:URL(string:"https://support.apple.com/en-us/108398")!)
+            }
+        }.navigationTitle("Apple Wallet").tint(.indigo)
+    }
+}
+
+private struct BMMark: View {
+    var body: some View {
+        Canvas { context, size in
+            context.scaleBy(x:size.width/100,y:size.height/110)
+            var p = Path()
+            p.addEllipse(in:CGRect(x:22,y:33,width:68,height:67))
+            p.move(to:CGPoint(x:23,y:66))
+            p.addLine(to:CGPoint(x:34,y:10))
+            context.stroke(p,with:.foreground,style:StrokeStyle(lineWidth:19,lineCap:.round))
+            for (x,y,w) in [(9,5,26),(11,36,23),(4,70,22),(72,60,19),(19,105,37)] {
+                context.fill(Path(roundedRect:CGRect(x:CGFloat(x),y:CGFloat(y)-4,width:CGFloat(w),height:8),cornerRadius:4),with:.foreground)
+            }
+        }
+    }
+}
+
+private struct BMRoot: View {
+    @State private var splash = true
+    var body: some View {
+        Wallet().overlay {
+            if splash {
+                ZStack {
+                    LinearGradient(colors:[.indigo,Color(red:0.5,green:0.1,blue:0.92),.indigo],startPoint:.topLeading,endPoint:.bottomTrailing).ignoresSafeArea()
+                    VStack(spacing:12) {
+                        BMMark().frame(width:132,height:145)
+                        Text("buckme").font(.system(size:54,weight:.semibold,design:.rounded))
+                    }.foregroundStyle(.white)
+                }.task {
+                    try? await Task.sleep(nanoseconds:750_000_000)
+                    splash = false
+                }
+            }
+        }
+    }
+}
+
+private struct BMFace: View {
+    let index: Int
+    var custom: URL? = nil
+    var body: some View {
+        ZStack {
+            LinearGradient(colors:[Color(red:0.28,green:0.02,blue:0.78),Color(red:0.62,green:0,blue:0.95),Color(red:0.9,green:0.04,blue:0.72)],startPoint:.top,endPoint:.bottom)
+            if let url = custom, let photo = UIImage(contentsOfFile:url.path) {
+                Color.clear.overlay(Image(uiImage:photo).resizable().scaledToFill()).clipped()
+            } else if index != 0, let art = UIImage(named:"bm_coast"+String(index)) ?? UIImage(named:"coast"+String(index)) {
+                Image(uiImage:art).resizable().overlay(Color.black.opacity(0.22))
+            } else {
+                GeometryReader { geo in
+                    BMMark().foregroundStyle(.pink.opacity(0.5)).frame(width:geo.size.width*0.52,height:geo.size.height*1.1).offset(x:geo.size.width*0.06,y:geo.size.height*0.06)
+                }
+            }
+        }.clipped()
+    }
+}
+
+private struct BMMascot: View {
+    var body: some View {
+        ZStack {
+            Ellipse().fill(.purple.opacity(0.15)).frame(width:88,height:9).offset(y:44)
+            Text("b").font(.system(size:118,weight:.black,design:.rounded)).foregroundStyle(Color(red:0.82,green:0.67,blue:0.99)).shadow(color:.indigo,radius:0,x:-6,y:1).offset(y:-6)
+            Circle().fill(Color(red:0.82,green:0.67,blue:0.99)).frame(width:49,height:49).offset(x:8,y:13)
+            Image(systemName:"face.smiling").font(.system(size:38)).foregroundStyle(.indigo).offset(x:8,y:13)
+            Image(systemName:"dollarsign.circle.fill").foregroundStyle(.orange).offset(x:34,y:39)
+        }.accessibilityHidden(true)
     }
 }
