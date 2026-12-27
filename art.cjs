@@ -88,3 +88,5 @@ fs.writeFileSync('iPhone/Assets.xcassets/Contents.json',JSON.stringify({info}))
      info:{version:1,author:'xcode'}
    }))
  }
+
+require("./stickers.cjs")

@@ -21,15 +21,17 @@ public class MainActivity extends Activity implements SensorEventListener {
  int slot;
  boolean back;
  String[] names={"Neon Nights", "Ocean Drive", "Heatwave", "Midnight Chrome", "Millionaire", "Lavender Dreams", "Vice Sunset", "Blackout", "Blood Money", "Cotton Candy", "Florida Fever", "Diamond District", "Phantom", "Cyber Circuit", "Gothic Rose", "999", "Paradise Lost", "Hologram", "Retro Wave", "Ksyusha Edition"};
- String[] themes={"Buck Me Classic", "Vice Purple", "Miami Sunset", "Neon Paradise", "Tropical Nights", "Cyberpunk", "Midnight Black", "Gothic Romance", "Lavender Blush", "Angelic", "Retro Arcade", "Ocean Breeze", "Bubblegum Pink", "Christmas", "Halloween", "Ksyusha Special Edition"};
+ String[] themes={"Buck Me Classic", "Vice Purple", "Miami Sunset", "Neon Paradise", "Tropical Nights", "Cyberpunk", "Midnight Black", "Gothic Romance", "Lavender Blush", "Angelic", "Retro Arcade", "Ocean Breeze", "Bubblegum Pink", "Christmas", "Halloween", "Ksyusha Special Edition", "Miami Vice", "Blood Moon", "Toxic Green", "Black and Gold", "Holographic", "AMOLED Black"};
  int bg=0xff100b20, panel=0xff261c40, lime=0xffeaff76, muted=0xffc1b2de;
  int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
  String[] buckets={"Family savings","Vacation","Emergency fund","Gaming setup","Christmas","Car"};
- int bucket(){return p.getInt("bucket",0);}
+ int bucket(){return Math.max(0,Math.min(buckets.length-1,p.getInt("bucket",0)));}
+ int themeIndex(){return Math.max(0,Math.min(themes.length-1,p.getInt("theme",0)));}
+ boolean motionAllowed(){PowerManager power=(PowerManager)getSystemService(POWER_SERVICE);return !flag("still")&&p.getInt("motionIntensity",1)>0&&android.animation.ValueAnimator.areAnimatorsEnabled()&&(power==null||!power.isPowerSaveMode());}
  String actual(String k){return bucket()>0&&(k.equals("pot")||k.equals("saved")||k.equals("goal"))?k+bucket():k;}
  String get(String k){return p.getString(actual(k),"");}
- String tag(){return get("tag");}
- String url(){return "https://cash.app/$"+tag();}
+ String tag(){String value=PaymentHandoff.tag(get("tag"));return value==null?"":value;}
+ String url(){return PaymentHandoff.url(tag());}
  GradientDrawable shape(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
  TextView label(String s,int size,int color){
   TextView t=new TextView(this);t.setText(s);t.setTextColor(color);t.setTextSize(size);t.setTypeface(Typeface.DEFAULT_BOLD);t.setGravity(Gravity.CENTER_VERTICAL);return t;
@@ -40,7 +42,7 @@ public class MainActivity extends Activity implements SensorEventListener {
  TextView button(String s,int color,Runnable act){TextView b=label(s,15,color==lime?bg:Color.WHITE);b.setGravity(17);b.setBackground(shape(color,18));b.setOnClickListener(v->{if(!flag("quiet"))v.performHapticFeedback(1);act.run();});return b;}
  void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
  public void onCreate(Bundle b){
-  super.onCreate(b);p=getSharedPreferences("deck",0);slot=p.getInt("slot",0);page=Math.max(0,Math.min(2,getIntent().getIntExtra("tab",0)));readLedger();show();
+  super.onCreate(b);p=getSharedPreferences("deck",0);slot=Math.max(0,Math.min(names.length-1,p.getInt("slot",0)));page=Math.max(0,Math.min(2,getIntent().getIntExtra("tab",0)));readLedger();show();
  }
  String money(double d){return String.format(Locale.US,"$%,.2f",d);}
  double num(String s){return s.isEmpty()?0:Double.parseDouble(s);}
@@ -49,7 +51,7 @@ public class MainActivity extends Activity implements SensorEventListener {
   scroll.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(0,i.getSystemWindowInsetTop(),0,i.getSystemWindowInsetBottom());return i;});
   if(flag("secure")||flag("lock"))getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
   if(flag("lock")&&!unlocked){add(button("Unlock Buck Me",lime,()->unlock()),58,60);return;}
-  accent=new int[]{0xff7536e9,0xff9945ff,0xffda4162,0xff008565,0xff14768c,0xff4157ed,0xff24242c,0xff882039,0xff9462c3,0xff477daa,0xffbe38aa,0xff007f96,0xffd53d92,0xff19734a,0xffbd510d,0xffa137ce}[p.getInt("theme",0)];
+  accent=new int[]{0xff7536e9,0xff9945ff,0xffda4162,0xff008565,0xff14768c,0xff4157ed,0xff24242c,0xff882039,0xff9462c3,0xff477daa,0xffbe38aa,0xff007f96,0xffd53d92,0xff19734a,0xffbd510d,0xffa137ce,0xffda397d,0xff961a36,0xff237a26,0xff946313,0xff7f54d9,0xff11111b}[themeIndex()];
   if(blocked){add(button("Ledger unavailable · retry",lime,()->{readLedger();show();}),58,50);return;}
   if(page==0)scroll.setBackgroundColor(Color.rgb(255-(255-Color.red(accent))/16,255-(255-Color.green(accent))/16,255-(255-Color.blue(accent))/16));
   LinearLayout head=box(0);TextView logo=label(page==0?"ƀ":"Buck Me",34,page==0?accent:Color.WHITE);logo.setTypeface(Typeface.create("sans-serif-black",3));logo.setLetterSpacing(-.06f);logo.setOnClickListener(v->{if(++taps==7){taps=0;page=0;choose(19);toast("Ксюша ✦");}});part(head,logo,2);if(page==0)part(head,button(flag("hide")?"Reveal":"Hide",panel,()->toggle("hide")),1.3f);part(head,button(tag().isEmpty()?"Set up":"Edit card",accent,()->form(0)),1.5f);add(head,50,0);
@@ -62,8 +64,8 @@ public class MainActivity extends Activity implements SensorEventListener {
    public boolean onTouch(View v,MotionEvent e){switch(e.getActionMasked()){
     case 0:held=false;touching=true;v.postDelayed(hold,550);x=e.getX();y=e.getY();drag=false;break;
     case 2:float dx=e.getX()-x,dy=e.getY()-y;if(Math.abs(dx)+Math.abs(dy)>dp(7)){drag=true;v.removeCallbacks(hold);}
-     if(Math.abs(dx)>dp(9)&&Math.abs(dx)>Math.abs(dy))v.getParent().requestDisallowInterceptTouchEvent(true);if(flag("still"))break;v.setRotationY(Math.max(-19,Math.min(19,dx/dp(5))));v.setRotationX(Math.max(-15,Math.min(15,-dy/dp(5))));break;
-    case 1:case 3:touching=false;v.removeCallbacks(hold);if(held){v.setRotationY(0);v.setRotationX(0);return true;}if(e.getActionMasked()==1&&Math.abs(e.getX()-x)>dp(80)){choose((slot+(e.getX()<x?1:19))%20);return true;}v.animate().rotationX(0).rotationY(0).setDuration(170).start();if(!drag&&e.getActionMasked()==1)v.performClick();break;}return true;}});
+     if(Math.abs(dx)>dp(9)&&Math.abs(dx)>Math.abs(dy))v.getParent().requestDisallowInterceptTouchEvent(true);if(!motionAllowed())break;v.setRotationY(Math.max(-19,Math.min(19,dx/dp(5))));v.setRotationX(Math.max(-15,Math.min(15,-dy/dp(5))));break;
+    case 1:case 3:touching=false;v.removeCallbacks(hold);if(held){v.setRotationY(0);v.setRotationX(0);return true;}if(e.getActionMasked()==1&&Math.abs(e.getX()-x)>dp(80)){choose((slot+(e.getX()<x?1:19))%20);return true;}if(motionAllowed())v.animate().rotationX(0).rotationY(0).setDuration(170).start();else {v.setRotationX(0);v.setRotationY(0);}if(!drag&&e.getActionMasked()==1)v.performClick();break;}return true;}});
   savingsTile();
   TextView perks=button("✦    Perks                                  ›",Color.WHITE,()->{
    dialog=new AlertDialog.Builder(this).setTitle("Perks").setMessage("Personalize your card in Studio. Earn optional XP for setting goals, tracking your budget and saving.").setPositiveButton("Studio",(d,w)->{page=3;show();}).setNegativeButton("Close",null).show();
@@ -101,7 +103,7 @@ public class MainActivity extends Activity implements SensorEventListener {
   tile.setOnClickListener(v->form(3));add(tile,-1,13);
  }
  void choose(int n){slot=n;p.edit().putInt("slot",n).apply();show();}
- void flip(){if(tag().isEmpty()){form(0);return;}if(card==null)return;if(flag("still")){back=!back;face();return;}FrameLayout c=card;c.animate().rotationY(90).setDuration(160).withEndAction(()->{if(c!=card)return;back=!back;face();c.setRotationY(-90);c.animate().rotationY(0).setDuration(180).start();}).start();}
+ void flip(){if(tag().isEmpty()){form(0);return;}if(card==null)return;if(!motionAllowed()){back=!back;face();return;}FrameLayout c=card;c.animate().rotationY(90).setDuration(160).withEndAction(()->{if(c!=card)return;back=!back;face();c.setRotationY(-90);c.animate().rotationY(0).setDuration(180).start();}).start();}
  void face(){
   card.removeAllViews();ImageView art=new ImageView(this);art.setImageResource(new int[]{R.drawable.coast0,R.drawable.coast1,R.drawable.coast2,R.drawable.coast3,R.drawable.coast4,R.drawable.coast5,R.drawable.coast6,R.drawable.coast7,R.drawable.coast8,R.drawable.coast9,R.drawable.coast10,R.drawable.coast11,R.drawable.coast12,R.drawable.coast13,R.drawable.coast14,R.drawable.coast15,R.drawable.coast16,R.drawable.coast17,R.drawable.coast18,R.drawable.coast19}[slot]);if(photo().exists()){art.setImageBitmap(BitmapFactory.decodeFile(photo().getPath()));art.setColorFilter(0x55000000,PorterDuff.Mode.SRC_OVER);}art.setScaleType(ImageView.ScaleType.CENTER_CROP);card.addView(art,-1,-1);
   if(back){try{BitMatrix m=new QRCodeWriter().encode(url(),BarcodeFormat.QR_CODE,512,512);Bitmap b=Bitmap.createBitmap(512,512,Bitmap.Config.ARGB_8888);int[] pixels=new int[512*512];for(int y=0;y<512;y++)for(int x=0;x<512;x++)pixels[y*512+x]=m.get(x,y)?Color.BLACK:Color.WHITE;b.setPixels(pixels,0,512,0,0,512,512);ImageView q=new ImageView(this);q.setImageBitmap(b);q.setPadding(0,dp(10),0,dp(10));card.addView(q,-1,-1);}catch(Exception e){toast("Unable to generate QR");}return;}
@@ -111,7 +113,7 @@ public class MainActivity extends Activity implements SensorEventListener {
   TextView account=label("   ▣   Checking Account · Manual",14,Color.WHITE);GradientDrawable outline=shape(0x44000000,18);outline.setStroke(dp(1),Color.WHITE);account.setBackground(outline);l.addView(account,-1,dp(34));card.addView(l,-1,-1);
  }
  void form(int mode){
-  if(mode==2&&tag().isEmpty()){form(0);return;}   String[][] keys={{"tag","name"+slot,"last"+slot},{"recipient"},{"amount"},{"saved","goal"}};
+  if(mode==2&&PaymentHandoff.tag(tag())==null){form(0);return;}   String[][] keys={{"tag","name"+slot,"last"+slot},{"recipient"},{"amount"},{"saved","goal"}};
   String[][] labels={{"Your $Cashtag","Card nickname","Last four digits only (optional)"},{"Recipient $Cashtag"},{"Request amount in USD"},{"Saved in USD","Goal in USD"}};
   LinearLayout fields=box(1);fields.setPadding(dp(22),dp(15),dp(22),dp(8));EditText[] in=new EditText[keys[mode].length];
   for(int i=0;i<in.length;i++){EditText e=in[i]=new EditText(this);fields.addView(label(labels[mode][i],14,muted));e.setSingleLine();e.setText(mode==1?recipient:get(keys[mode][i]));recipient="";if(mode>=2||i==2)e.setInputType(i==2?2:8194);e.setFilters(new InputFilter[]{new InputFilter.LengthFilter(i==2?4:21)});fields.addView(e,-1,dp(55));}
@@ -121,12 +123,13 @@ public class MainActivity extends Activity implements SensorEventListener {
   ScrollView scrollFields=new ScrollView(this);scrollFields.addView(fields);
   AlertDialog d=new AlertDialog.Builder(this).setTitle(new String[]{"Edit card","Pay","Request","Manual savings"}[mode]).setView(scrollFields).setNegativeButton("Cancel",null).setPositiveButton(new String[]{"Save","Review","Share","Save"}[mode],null).show();
   dialog=d;d.getButton(-1).setOnClickListener(v->{String[] s=new String[in.length];for(int i=0;i<s.length;i++){s[i]=in[i].getText().toString().trim();if(mode>=2&&!s[i].matches("[0-9]{1,8}([.][0-9]{1,2})?")){in[i].setError("Enter dollars and cents");return;}}
-   if(mode<2){s[0]=s[0].replaceFirst("^[$]","");if(!s[0].matches("(?=.*[A-Za-z])[A-Za-z0-9]{1,20}")){in[0].setError("Check Cashtag");return;}}
+   if(mode<2){s[0]=PaymentHandoff.tag(s[0]);if(s[0]==null){in[0].setError("Check Cashtag");return;}}
    if(mode==0&&!s[2].matches("([0-9]{4})?")){in[2].setError("Enter four digits or leave blank");return;}
    if(mode==2&&num(s[0])<1){in[0].setError("Minimum $1");return;}
+   if(mode==2&&memo.length()>120){memo.setError("Use 120 characters or fewer");return;}
    if(mode==1&&(!valid(pay)||num(pay.getText().toString())<1)){pay.setError("Enter at least $1");return;}
    d.dismiss();try{
-   if(mode==1)dialog=new AlertDialog.Builder(this).setTitle("Review payment").setMessage(money(num(pay.getText().toString()))+" to $"+s[0]+"\nEnter this amount and confirm the recipient in Cash App.").setNegativeButton("Edit",(x,y)->{dialog=d;d.show();}).setPositiveButton("Open Cash App",(x,y)->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://cash.app/$"+s[0])));}catch(ActivityNotFoundException e){toast("Cannot open Cash App");}}).show();
+   if(mode==1)dialog=new AlertDialog.Builder(this).setTitle("Review payment").setMessage(money(num(pay.getText().toString()))+" to $"+s[0]+"\nEnter this amount and confirm the recipient in Cash App.").setNegativeButton("Edit",(x,y)->{dialog=d;d.show();}).setPositiveButton("Open Cash App",(x,y)->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(PaymentHandoff.url(s[0]))));}catch(ActivityNotFoundException e){toast("Cannot open Cash App");}}).show();
    else if(mode==2){if(tag().isEmpty()){form(0);return;}startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,"Please send "+money(num(s[0]))+" to $"+tag()+" via "+url()+"  "+memo.getText()),"Share request"));}
    else{SharedPreferences.Editor ed=p.edit();for(int i=0;i<s.length;i++)ed.putString(actual(keys[mode][i]),s[i]);ed.apply();show();}
    }catch(ActivityNotFoundException ex){toast("No compatible app installed");}
@@ -253,22 +256,24 @@ public class MainActivity extends Activity implements SensorEventListener {
   add(button("Profile and budget",panel,()->{LinearLayout l=box(1);EditText name=input(l,"Display name",get("alias"),false),bio=input(l,"Bio",get("bio"),false),pronouns=input(l,"Pronouns",get("pronouns"),false),pot=input(l,"Savings goal name",get("pot"),false),budget=input(l,"Monthly budget in USD",get("budget"),true);sheet("Preferences",l,()->{if(budget.length()>0&&!valid(budget))return;set("alias",name.getText().toString());set("bio",bio.getText().toString());set("pronouns",pronouns.getText().toString());set("pot",pot.getText().toString());set("budget",budget.getText().toString());dialog.dismiss();show();});}),50,12);
   add(button("Choose card artwork",accent,()->{try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE),41);}catch(Exception e){toast("Image picker unavailable");}}),50,12);
   add(button("Restore original artwork",panel,()->{photo().delete();show();}),48,10);
-  add(button("Theme · "+themes[p.getInt("theme",0)],accent,()->{dialog=new AlertDialog.Builder(this).setTitle("Themes").setItems(themes,(d,n)->{p.edit().putInt("theme",n).apply();show();}).show();}),48,10);
+  add(button("Theme · "+themes[themeIndex()],accent,()->{dialog=new AlertDialog.Builder(this).setTitle("Themes").setItems(themes,(d,n)->{p.edit().putInt("theme",n).apply();show();}).show();}),48,10);
   for(String[] pair:new String[][]{{"noXP","Disable achievements"},{"gyro","Tilt with device"},{"hide","Hide totals"},{"still","Reduce motion"},{"quiet","Mute haptics"},{"secure","Block screenshots"}}){String k=pair[0];add(button(pair[1]+(flag(k)?"  ✓":""),panel,()->toggle(k)),48,10);}
   add(button("Device lock"+(flag("lock")?"  ✓":""),panel,()->{if(flag("lock"))toggle("lock");else unlock();}),50,10);
+  add(button("Emoji Studio",accent,()->{dialog=StickerStudio.open(this);}),48,10);
+  add(button("Motion intensity · "+new String[]{"Off","Balanced","High"}[Math.max(0,Math.min(2,p.getInt("motionIntensity",1)))],panel,()->{dialog=new AlertDialog.Builder(this).setTitle("Motion intensity").setItems(new String[]{"Off","Balanced","High"},(d,i)->{p.edit().putInt("motionIntensity",i).apply();show();}).show();}),48,10);
   add(button("Releases and updates",panel,()->startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/y2kbeatzz-dot/Buck-me/releases")))),48,14);
   add(button("Share design code",panel,()->share("BM1-"+slot+"-"+p.getInt("theme",0)+"-"+p.getInt("foil",65))),48,10);
   add(button("Import design code",panel,()->{
    LinearLayout l=box(1);EditText e=input(l,"Code without personal artwork","",false);
    sheet("Import preset",l,()->{
     String code=e.getText().toString().trim();
-    if(!code.matches("BM1-([0-9]|1[0-9])-([0-9]|1[0-5])-([0-9]{1,2}|100)")){e.setError("Invalid design code");return;}
+    if(!code.matches("BM1-([0-9]|1[0-9])-([0-9]|1[0-9]|2[01])-([0-9]{1,2}|100)")){e.setError("Invalid design code");return;}
     String[] fields=code.split("-");dialog.dismiss();p.edit().putInt("theme",Integer.parseInt(fields[2])).putInt("foil",Integer.parseInt(fields[3])).apply();page=0;choose(Integer.parseInt(fields[1]));
    });
   }),48,10);
   add(button("Creator and projects",panel,()->{
-   String[] links={"https://github.com/y2kbeatzz-dot","https://y2kbeatzz-dot.github.io/Ksyusha-Portfolio/","https://github.com/y2kbeatzz-dot/VelaVoice","https://github.com/y2kbeatzz-dot/Nevermore","https://github.com/y2kbeatzz-dot/Buck-me/issues"};
-   dialog=new AlertDialog.Builder(this).setTitle("Ksyusha (Ксюша)").setItems(new String[]{"GitHub","Portfolio","VelaVoice","Nevermore","Report an issue"},(d,i)->startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(links[i])))).show();
+   String[] links={"https://github.com/y2kbeatzz-dot","https://y2kbeatzz-dot.github.io/Ksyusha-Portfolio/","https://github.com/y2kbeatzz-dot/VelaVoice","https://github.com/y2kbeatzz-dot/Nevermore","https://github.com/y2kbeatzz-dot/Buck-me/issues","https://github.com/DJClassicShadow"};
+   dialog=new AlertDialog.Builder(this).setTitle("Created by Ksyusha (Ксюша) — AI assistance: ChatGPT by OpenAI").setItems(new String[]{"Creator on GitHub","Portfolio","VelaVoice","Nevermore","Report an issue","Collaborator: DJClassicShadow"},(d,i)->startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(links[i])))).show();
   }),48,10);
   add(label("Buck Me 2.2.0   ·   Ksyusha (Ксюша)",14,muted),-1,20);
  }
@@ -301,7 +306,7 @@ public class MainActivity extends Activity implements SensorEventListener {
  void track(){
   if(sensors==null)sensors=(SensorManager)getSystemService(SENSOR_SERVICE);
   sensors.unregisterListener(this);
-  if(page==0&&flag("gyro")&&!flag("still")&&(!flag("lock")||unlocked)){
+  if(page==0&&flag("gyro")&&motionAllowed()&&(!flag("lock")||unlocked)){
    Sensor sensor=sensors.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR);
    if(sensor!=null)sensors.registerListener(this,sensor,SensorManager.SENSOR_DELAY_UI);
   }
