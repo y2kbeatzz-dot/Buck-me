@@ -7,6 +7,8 @@
 - Cash App handoff validates the public tag; no new payment processing.
 - Added manual alternate macOS runner and platform-only retry; migrated CI actions to Node 24-compatible runtimes after GitHub hosted-runner allocation failed and a subsequent run succeeded.
 
+- Switched automatic iOS jobs to standard Intel macOS after repeated ARM runner acquisition failures, retaining ARM manual retry and adding runner/Xcode diagnostics. Final Intel CI validation pending.
+
 ## v2.2.0
 Existing release: redesigned checking/savings cards, purple launch screen, original artwork, experimental watch apps and QR pass tools. Builds validated in CI, not documented as physical-device tested.
 

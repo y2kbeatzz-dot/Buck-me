@@ -6,13 +6,13 @@ on:
   workflow_dispatch:
     inputs:
       ios_runner:
-        description: 'macOS build runner (Intel is a fallback for hosted arm64 capacity)'
+        description: 'macOS build runner (Intel default; Apple Silicon available for manual retry)'
         type: choice
         required: true
-        default: macos-15
+        default: macos-15-intel
         options:
-          - macos-15
           - macos-15-intel
+          - macos-15
       platform:
         description: 'Build both platforms or retry one'
         type: choice
@@ -29,9 +29,15 @@ permissions:
 jobs:
   ios:
     if: github.event_name != 'workflow_dispatch' || inputs.platform != 'android'
-    runs-on: ${{ inputs.ios_runner || 'macos-15' }}
+    runs-on: ${{ inputs.ios_runner || 'macos-15-intel' }}
     timeout-minutes: 60
     steps:
+      - name: Report allocated macOS runner and toolchain
+        run: |
+          uname -m
+          sw_vers
+          xcodebuild -version
+          xcodebuild -showsdks
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:

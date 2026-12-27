@@ -1,6 +1,6 @@
 # Known issues and limitations
 
-- v3 foundation run 52170763738 failed because a hosted macOS runner was not acquired; Android succeeded. Run 52171249455 then passed both platforms and experimental wearables. Updated workflow action versions/manual runner fallback require fresh CI; hosted capacity is outside repository control. Physical-device validation remains pending.
+- v3 foundation run 52170763738 failed because a hosted macOS runner was not acquired; Android succeeded. Run 52171249455 then passed both platforms and experimental wearables. Run 52173633576 then passed Android/Wear on Node 24 actions but failed to allocate a hosted ARM macOS runner again. Intel macOS is now the default, with ARM manual fallback; fresh Intel CI must pass. Hosted capacity is outside repository control. Physical-device validation remains pending.
 - Android debug signing keys change on fresh runners; unsigned iPhone/widget/watch packages require authorized signing. Uninstall can destroy data. Stable production signing and encrypted restore are not implemented.
 - The local manual ledger is encrypted but other settings/profile/contacts/images are not fully covered. Full account/session/backend controls do not exist.
 - Cash App links only (not real payment execution): no provider credentials, backend, merchant authorization, verified receipt, status, bank link or live balance.

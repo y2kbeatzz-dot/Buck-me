@@ -25,8 +25,12 @@
 - No v3 release or tag published. CI for this branch/PR must complete before merging. Maintainer must validate physical-device installs, data migration, signing, accessibility, existing features and financial boundaries before release.
 
 ## CI reliability follow-up (2026-12-27)
-- Updated six GitHub/Android actions to Node 24-compatible releases after reviewing their action manifests; JDK remains 17 and the artwork Node version remains 22. Added manual single-platform retry and an optional `macos-15-intel` runner (default `macos-15` retained). Intel fallback is not yet CI-validated and cannot guarantee GitHub capacity.
-- Files changed in this follow-up: `.github/workflows/mobile.yml`, `DEVELOPMENT_STATUS.md`, `BUILDING.md`, `KNOWN_ISSUES.md`, `ROADMAP.md`, `CHANGELOG.md`. Workflow YAML, shell syntax and preserved draft-release gate checked locally; fresh CI for this workflow update pending. No tag or release published. Published baseline remains v2.2.0.
+- Updated six GitHub/Android actions to Node 24-compatible releases after reviewing their action manifests; JDK remains 17 and the artwork Node version remains 22. Added manual single-platform retry and an optional `macos-15-intel` runner (default `macos-15` retained). Intel fallback was not yet CI-validated at that point.
+- Files changed in this follow-up: `.github/workflows/mobile.yml`, `DEVELOPMENT_STATUS.md`, `BUILDING.md`, `KNOWN_ISSUES.md`, `ROADMAP.md`, `CHANGELOG.md`. Workflow YAML, shell syntax and preserved draft-release gate checked locally. [Run 52173633576](https://github.com/y2kbeatzz-dot/Buck-me/actions/runs/52173633576) on `8d38b08`: upgraded Android/Wear build passed; iOS was cancelled before runner acquisition, again with macOS arm64 capacity and GitHub internal server error. This does not establish a Swift/Xcode failure. No tag or release published. Published baseline remains v2.2.0.
+
+## Repeated hosted macOS allocation failure — follow-up
+- Switched push/tag/manual default for iOS from `macos-15` (ARM) to GitHub's standard `macos-15-intel` runner. ARM remains a manual selection; report allocated architecture, OS, Xcode and SDKs before building. No application source, iOS target platform, version, release gate or Android configuration changed. Both host pools remain capacity-limited; no repository setting can allocate a GitHub runner on demand.
+- Files touched: `.github/workflows/mobile.yml`, `DEVELOPMENT_STATUS.md`, `BUILDING.md`, `KNOWN_ISSUES.md`, `ROADMAP.md`, `CHANGELOG.md`. Local YAML and shell checks passed; fresh Intel CI pending. iOS/watch device installs and signing still unverified. No release or tag published. Avoid re-running successful Android-only jobs unless necessary.
 
 ## Next steps
 1. Review PR and investigate any build/test failures; verify both artifacts and device installations with authorized signing.
