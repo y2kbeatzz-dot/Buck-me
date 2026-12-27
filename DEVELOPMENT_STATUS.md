@@ -30,7 +30,12 @@
 
 ## Repeated hosted macOS allocation failure — follow-up
 - Switched push/tag/manual default for iOS from `macos-15` (ARM) to GitHub's standard `macos-15-intel` runner. ARM remains a manual selection; report allocated architecture, OS, Xcode and SDKs before building. No application source, iOS target platform, version, release gate or Android configuration changed. Both host pools remain capacity-limited; no repository setting can allocate a GitHub runner on demand.
-- Files touched: `.github/workflows/mobile.yml`, `DEVELOPMENT_STATUS.md`, `BUILDING.md`, `KNOWN_ISSUES.md`, `ROADMAP.md`, `CHANGELOG.md`. Local YAML and shell checks passed; fresh Intel CI pending. iOS/watch device installs and signing still unverified. No release or tag published. Avoid re-running successful Android-only jobs unless necessary.
+- Files touched: `.github/workflows/mobile.yml`, `DEVELOPMENT_STATUS.md`, `BUILDING.md`, `KNOWN_ISSUES.md`, `ROADMAP.md`, `CHANGELOG.md`. Local YAML and shell checks passed; fresh Intel CI then succeeded (see preview update below). iOS/watch device installs and signing still unverified. No release or tag published. Avoid re-running successful Android-only jobs unless necessary.
+
+## Development preview publication (user requested)
+- [Run 52176038287](https://github.com/y2kbeatzz-dot/Buck-me/actions/runs/52176038287) at `fa50c4093b5a6b0101441d1e9b016f220a68e075` passed Intel iPhone and watchOS builds, Android and Wear OS, both handoff tests, and all package uploads. This is the verified preview source; no version bump, merge or stable release.
+- One-time release preparation branch `release-prep/v3.0.0-alpha.1` packages only those successful artifacts, validates archive integrity and generates checksums before publishing `v3.0.0-alpha.1` as a prerelease, not Latest. Existing package metadata remains 2.2.0. Publication job must finish successfully and release assets must be verified; physical-device, signing and migration gates remain for stable v3.
+- This branch changes only isolated release-publishing configuration and status documentation. Main and the feature PR are not merged or overwritten.
 
 ## Next steps
 1. Review PR and investigate any build/test failures; verify both artifacts and device installations with authorized signing.
