@@ -23,6 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: npm install --no-save @napi-rs/canvas@1.2.1 && node art.cjs
+      - uses: android-actions/setup-android@v3
       - run: sdkmanager "build-tools;35.0.0" "platforms;android-35" && bash Android/build.sh
       - uses: actions/upload-artifact@v4
         with:
