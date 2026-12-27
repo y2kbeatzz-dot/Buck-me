@@ -1,5 +1,5 @@
 Android/out/
-Android/res/
+Android/res/drawable-nodpi/
 node_modules/
 build/
 Payload/
@@ -7,3 +7,13 @@ Payload/
 *.ipa
 *.xcodeproj/
 iPhone/Assets.xcassets/
+Wear/out/
+Watch/build/
+Watch/Generated/
+Generated/
+*.log
+*.apk
+*.p12
+*.mobileprovision
+.env
+.env.*

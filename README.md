@@ -38,3 +38,7 @@ Checking is the net of all manual entries. Tap the piggy bank to edit your local
 Choose a receipt photo in Activity and check the suggested values before saving. Studio schedules local reminders and shares BM1 codes for color, design and foil strength. Phone widgets launch shortcuts. On supported iPhones the optional Live Activity displays the selected savings percentage publicly on the Lock Screen. The standalone Wear OS app displays a payment QR. The Apple Watch app stores a Cashtag and calculates bill splits. The watch apps keep their own data.
 
 These experimental packages have build checks only. Back up personal records manually before changing signatures or uninstalling. A shared activity report is plaintext and cannot restore the app.
+
+## Development toward v3.0
+
+See [project status](DEVELOPMENT_STATUS.md), [roadmap](ROADMAP.md), [contributor instructions](AGENTS.md), [payment integration limits](PAYMENT_INTEGRATION.md), and [credits](CONTRIBUTORS.md). The official website source is in `docs/`; Pages must be enabled by a maintainer after review. The published release remains the one linked above.

@@ -41,12 +41,12 @@ struct Wallet: View {
     @State var request = ""
     @Environment(\.openURL) var openURL
     let names = ["Neon Nights", "Ocean Drive", "Heatwave", "Midnight Chrome", "Millionaire", "Lavender Dreams", "Vice Sunset", "Blackout", "Blood Money", "Cotton Candy", "Florida Fever", "Diamond District", "Phantom", "Cyber Circuit", "Gothic Rose", "999", "Paradise Lost", "Hologram", "Retro Wave", "Ksyusha Edition"]
-    let themes = ["Buck Me Classic", "Vice Purple", "Miami Sunset", "Neon Paradise", "Tropical Nights", "Cyberpunk", "Midnight Black", "Gothic Romance", "Lavender Blush", "Angelic", "Retro Arcade", "Ocean Breeze", "Bubblegum Pink", "Christmas", "Halloween", "Ksyusha Special Edition"]
+    let themes = ["Buck Me Classic", "Vice Purple", "Miami Sunset", "Neon Paradise", "Tropical Nights", "Cyberpunk", "Midnight Black", "Gothic Romance", "Lavender Blush", "Angelic", "Retro Arcade", "Ocean Breeze", "Bubblegum Pink", "Christmas", "Halloween", "Ksyusha Special Edition", "Miami Vice", "Blood Moon", "Toxic Green", "Black and Gold", "Holographic", "AMOLED Black"]
     @AppStorage("gyro") var gyro = false
     @State var inspect = false
     @State var taps = 0
     let lime = Color(red:0.92,green:1,blue:0.46)
-    var tone:Int { [0x7536e9,0x9945ff,0xda4162,0x008565,0x14768c,0x4157ed,0x24242c,0x882039,0x9462c3,0x477daa,0xbe38aa,0x007f96,0xd53d92,0x19734a,0xbd510d,0xa137ce][theme] }
+    var tone:Int { [0x7536e9,0x9945ff,0xda4162,0x008565,0x14768c,0x4157ed,0x24242c,0x882039,0x9462c3,0x477daa,0xbe38aa,0x007f96,0xd53d92,0x19734a,0xbd510d,0xa137ce,0xda397d,0x961a36,0x237a26,0x946313,0x7f54d9,0x11111b][themes.indices.contains(theme) ? theme : 0] }
     var violet:Color { Color(red:Double((tone >> 16) & 255)/255,green:Double((tone >> 8) & 255)/255,blue:Double(tone & 255)/255) }
     let panel = Color(red:0.16,green:0.11,blue:0.26)
     func value(_ key:String) -> String { UserDefaults.standard.string(forKey:key+String(slot)) ?? "" }
@@ -97,17 +97,20 @@ struct Wallet: View {
             .modifier(CardTurn(angle:flipped ? 180 : 0,back:false))
             }
         }.clipShape(RoundedRectangle(cornerRadius:24)).overlay(RoundedRectangle(cornerRadius:24).stroke(panel,lineWidth:1.4))
-        .rotation3DEffect(.degrees(motion ? min(18,max(-18,Double(offset.width)/6)) : 0),axis:(0,1,0))
-        .rotation3DEffect(.degrees(motion ? min(16,max(-16,-Double(offset.height)/7)) : 0),axis:(1,0,0))
+        .rotation3DEffect(.degrees(motionAllowed ? min(18,max(-18,Double(offset.width)/6)) : 0),axis:(0,1,0))
+        .rotation3DEffect(.degrees(motionAllowed ? min(16,max(-16,-Double(offset.height)/7)) : 0),axis:(1,0,0))
         .onTapGesture { flip() }
-        .simultaneousGesture(DragGesture(minimumDistance:10).onChanged { offset = $0.translation }.onEnded { e in withAnimation(.spring()){offset = .zero;if abs(e.translation.width)>85 {slot = (slot + (e.translation.width < 0 ? 1 : 19)) % 20;flipped = false}} })
+        .simultaneousGesture(DragGesture(minimumDistance:10).onChanged { offset = $0.translation }.onEnded { e in withAnimation(motionAllowed ? .spring() : nil){offset = .zero;if abs(e.translation.width)>85 {slot = (slot + (e.translation.width < 0 ? 1 : 19)) % 20;flipped = false}} })
     }
-    func flip(){ if tag.isEmpty { start(0) } else { if vibrate { UIImpactFeedbackGenerator(style:.light).impactOccurred() };withAnimation(motion ? .easeInOut(duration:0.3) : nil){flipped.toggle()} } }
+    func flip(){ if tag.isEmpty { start(0) } else { if vibrate { UIImpactFeedbackGenerator(style:.light).impactOccurred() };withAnimation(motionAllowed ? .easeInOut(duration:0.3) : nil){flipped.toggle()} } }
     @Environment(\.scenePhase) var phase
     @AppStorage("lock") var lock = false
     @AppStorage("hide") var hide = false
     @AppStorage("vibrate") var vibrate = true
     @AppStorage("motion") var motion = true
+    @AppStorage("motionIntensity") var motionIntensity = 1
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
+    var motionAllowed: Bool { motion && !reduceMotion && !ProcessInfo.processInfo.isLowPowerModeEnabled && motionIntensity > 0 }
     @AppStorage("theme") var theme = 0
     @AppStorage("alias") var alias = ""
 
@@ -229,7 +232,7 @@ struct Wallet: View {
                     Button{hide.toggle()}label:{Image(systemName:hide ? "eye.slash":"eye").frame(width:44,height:44)}.accessibilityLabel(hide ? "Reveal amounts":"Hide amounts")
                     Button{start(0)}label:{HStack(spacing:-8){Image(systemName:"person.circle.fill").foregroundStyle(.pink);Image(systemName:"person.crop.circle.fill").background(.white,in:Circle())}.font(.title).frame(height:44)}.accessibilityLabel(tag.isEmpty ? "Set up profile" : "$"+tag)
                 }.foregroundStyle(violet).background(Color.white.padding(.horizontal,-20))
-                card.id(revision).modifier(Drift(active:gyro && motion && !flipped && !inspect))
+                card.id(revision).modifier(Drift(active:gyro && motionAllowed && !flipped && !inspect))
                     .contextMenu {
                         Button("Inspect card"){inspect = true}
                         Button("Edit card"){start(0)}
@@ -419,6 +422,8 @@ struct Wallet: View {
                 }
                 Button("Restore original artwork"){try? FileManager.default.removeItem(at:photoURL(slot));revision += 1}
                 Toggle("Tilt with device",isOn:$gyro);Toggle("Haptics",isOn:$vibrate);Toggle("Card motion",isOn:$motion)
+                Picker("Motion intensity",selection:$motionIntensity){Text("Off").tag(0);Text("Balanced").tag(1);Text("High").tag(2)}
+                NavigationLink("Emoji Studio"){StickerStudio()}
             }
     }
     var designCode:String { "BM1-\(slot)-\(theme)-\(Int((shine*100).rounded()))" }
@@ -443,7 +448,10 @@ struct Wallet: View {
     }
     var creatorPanel:some View {
         Section("Buck Me 2.2.0"){
-                Text("By Ksyusha (Ксюша) · Independent local tracker. No bank synchronization.")
+                Text("Created by Ksyusha (Ксюша) · Independent local tracker. No bank synchronization.")
+                Text("GitHub collaborator: DJClassicShadow")
+                Text("AI development assistance: ChatGPT — OpenAI")
+                Link("Collaborator on GitHub",destination:URL(string:"https://github.com/DJClassicShadow")!)
                 Link("Creator on GitHub",destination:URL(string:"https://github.com/y2kbeatzz-dot")!)
                 Link("Portfolio",destination:URL(string:"https://y2kbeatzz-dot.github.io/Ksyusha-Portfolio/")!)
                 Link("VelaVoice",destination:URL(string:"https://github.com/y2kbeatzz-dot/VelaVoice")!)
@@ -501,8 +509,7 @@ struct Wallet: View {
                 else if mode == 1 {
                     Text(request).bold()
                     Button("Continue to Cash App"){
-                        let t = first.hasPrefix("$") ? String(first.dropFirst()) : first
-                        if let u = URL(string:"https://cash.app/$"+t){openURL(u){ok in if !ok {error = "Could not open Cash App"}}}
+                        if let u = PaymentHandoff.url(first) {openURL(u){ok in if !ok {error = "Could not open Cash App"}}} else {error = "Check Cashtag";request = ""}
                     }
                 }
                 else { Text(request);ShareLink(item:request);Button("Edit amount"){request = ""} }
@@ -511,9 +518,8 @@ struct Wallet: View {
         }
     }
     func submit(){
-        let name = first.hasPrefix("$") ? String(first.dropFirst()) : first
         if mode < 2 {
-            guard name.range(of:"^(?=.*[a-zA-Z])[a-zA-Z0-9]{1,20}$",options:.regularExpression) != nil else {error = "Check Cashtag";return}
+            guard let name = PaymentHandoff.tag(first) else {error = "Check Cashtag";return}
             if mode == 0 {
                 guard digits.isEmpty || digits.range(of:"^[0-9]{4}$",options:.regularExpression) != nil else {error = "Use four digits or leave blank";return}
                 tag = name
@@ -532,7 +538,8 @@ struct Wallet: View {
             guard let n = amount(first) else {error = "Check amount";return}
             if mode == 2 {
                 guard n >= 1 else {error = "Minimum $1";return}
-                error = "";request = "Please send \(cash(n)) to $\(tag) via https://cash.app/$\(tag)"+(message.isEmpty ? "" : " • "+String(message.prefix(120)));return
+                guard let link = PaymentHandoff.url(tag) else {error = "Set a valid Cashtag in Edit card";return}
+                error = "";request = "Please send \(cash(n)) to $\(tag) via \(link.absoluteString)"+(message.isEmpty ? "" : " • "+String(message.prefix(120)));return
             }
             guard let g = amount(second) else {error = "Check goal";return}
             UserDefaults.standard.set(n,forKey:key("saved"))
@@ -625,6 +632,9 @@ private let bmSymbol: UIImage = {
 
 private struct BMRoot: View {
     @State private var splash = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage("motion") private var motion = true
+    @AppStorage("motionIntensity") private var motionIntensity = 1
     var body: some View {
         Wallet().overlay {
             if splash {
@@ -636,7 +646,7 @@ private struct BMRoot: View {
                     }.foregroundStyle(.white)
                 }.task {
                     try? await Task.sleep(nanoseconds:950_000_000)
-                    withAnimation(.easeOut(duration:0.25)) { splash = false }
+                    withAnimation(motion && !reduceMotion && motionIntensity > 0 && !ProcessInfo.processInfo.isLowPowerModeEnabled ? .easeOut(duration:0.25) : nil) { splash = false }
                 }
             }
         }

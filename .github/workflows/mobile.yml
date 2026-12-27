@@ -1,81 +1,188 @@
 name: Buck Me mobile builds
-on: [push, workflow_dispatch]
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      ios_runner:
+        description: 'macOS build runner (Intel default; Apple Silicon available for manual retry)'
+        type: choice
+        required: true
+        default: macos-15-intel
+        options:
+          - macos-15-intel
+          - macos-15
+      platform:
+        description: 'Build both platforms or retry one'
+        type: choice
+        required: true
+        default: both
+        options:
+          - both
+          - ios
+          - android
 permissions:
   contents: read
+
+# No cancel-in-progress: active iOS builds must not be interrupted by new commits.
 jobs:
   ios:
-    runs-on: macos-15
-    concurrency:
-      group: buckme-ios-${{ github.ref }}
-      cancel-in-progress: true
+    if: github.event_name != 'workflow_dispatch' || inputs.platform != 'android'
+    runs-on: ${{ inputs.ios_runner || 'macos-15-intel' }}
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - run: npm install --no-save @napi-rs/canvas@1.2.1 && node art.cjs
+      - name: Report allocated macOS runner and toolchain
+        run: |
+          uname -m
+          sw_vers
+          xcodebuild -version
+          xcodebuild -showsdks
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Generate artwork
+        run: npm install --no-save @napi-rs/canvas@1.2.1 && node art.cjs
+      - name: Test payment handoff rules
+        run: swiftc iPhone/PaymentHandoff.swift tests/swift/main.swift -o /tmp/buck-payment-test && /tmp/buck-payment-test
       - run: brew install xcodegen && xcodegen generate
-      - run: |
-          xcodebuild -project BuckMe.xcodeproj -scheme BuckMe -sdk iphoneos -configuration Release -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+      - name: Build iPhone
+        shell: bash
+        run: |
+          set -o pipefail
+          xcodebuild -project BuckMe.xcodeproj -scheme BuckMe -sdk iphoneos -configuration Release -derivedDataPath build CODE_SIGNING_ALLOWED=NO build 2>&1 | tee ios-build.log
           mkdir Payload
           cp -R build/Build/Products/Release-iphoneos/BuckMe.app Payload/
-          test "$(plutil -extract CFBundleShortVersionString raw Payload/BuckMe.app/Info.plist)" = 2.2.0
+          version="$(plutil -extract CFBundleShortVersionString raw Payload/BuckMe.app/Info.plist)"
+          test -n "$version"
+          test "$(plutil -extract CFBundleShortVersionString raw Payload/BuckMe.app/PlugIns/BuckWidgets.appex/Info.plist)" = "$version"
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then test "$GITHUB_REF_NAME" = "v$version"; fi
           zip -qr BuckMe-unsigned.ipa Payload
-      - uses: actions/upload-artifact@v4
+          unzip -tq BuckMe-unsigned.ipa
+      - uses: actions/upload-artifact@v6
         with:
           name: BuckMe-iPhone-unsigned
           path: BuckMe-unsigned.ipa
-      - run: |
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: iOS-build-log
+          path: ios-build.log
+          if-no-files-found: ignore
+      - name: Build watchOS (experimental)
+        run: |
           cd Watch
           xcodegen generate
-          xcodebuild -project BuckWatch.xcodeproj -scheme BuckWatch -sdk watchos -destination 'generic/platform=watchOS' -configuration Release -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+          set -o pipefail
+          xcodebuild -project BuckWatch.xcodeproj -scheme BuckWatch -sdk watchos -destination 'generic/platform=watchOS' -configuration Release -derivedDataPath build CODE_SIGNING_ALLOWED=NO build 2>&1 | tee watch-build.log
           ditto -c -k --keepParent build/Build/Products/Release-watchos/BuckWatch.app BuckWatch-unsigned.zip
-      - uses: actions/upload-artifact@v4
+          unzip -tq BuckWatch-unsigned.zip
+      - uses: actions/upload-artifact@v6
         with:
           name: BuckWatch
           path: Watch/BuckWatch-unsigned.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: watchOS-build-log
+          path: Watch/watch-build.log
+          if-no-files-found: ignore
   android:
+    if: github.event_name != 'workflow_dispatch' || inputs.platform != 'ios'
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
       - run: npm install --no-save @napi-rs/canvas@1.2.1 && node art.cjs
-      - uses: android-actions/setup-android@v3
+      - name: Test payment handoff rules
+        run: |
+          mkdir -p /tmp/buck-java-test
+          javac -d /tmp/buck-java-test Android/PaymentHandoff.java tests/PaymentHandoffTest.java
+          java -cp /tmp/buck-java-test com.ksyusha.buckme.PaymentHandoffTest
+      - uses: android-actions/setup-android@v4
         with:
           packages: 'build-tools;35.0.0 platforms;android-35'
-      - run: |
-          bash Android/build.sh
-          bash Wear/build.sh
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging Android/out/BuckMe.apk | grep "versionName='2.2.0'"
-      - uses: actions/upload-artifact@v4
+      - name: Build Android
+        run: |
+          set -o pipefail
+          bash Android/build.sh 2>&1 | tee android-build.log
+          version="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging Android/out/BuckMe.apk | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | head -1)"
+          test -n "$version"
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then test "$GITHUB_REF_NAME" = "v$version"; fi
+          unzip -tq Android/out/BuckMe.apk
+      - uses: actions/upload-artifact@v6
         with:
           name: BuckMe-Android
           path: Android/out/BuckMe.apk
-      - uses: actions/upload-artifact@v4
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: Android-build-log
+          path: android-build.log
+          if-no-files-found: ignore
+      - name: Build Wear OS (experimental)
+        run: |
+          set -o pipefail
+          bash Wear/build.sh 2>&1 | tee wear-build.log
+          unzip -tq Wear/out/BuckMe-Wear.apk
+      - uses: actions/upload-artifact@v6
         with:
           name: BuckWear
           path: Wear/out/BuckMe-Wear.apk
-
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: Wear-build-log
+          path: wear-build.log
+          if-no-files-found: ignore
   release:
-    if: github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Publish Buck Me v2.2.0'
+    if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
     needs: [ios, android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    concurrency:
+      group: buckme-draft-${{ github.ref }}
+      cancel-in-progress: false
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v5
         with:
+          fetch-depth: 0
+      - name: Require semantic version and reviewed main history
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: Buck*
           merge-multiple: true
           path: packages
-      - name: Publish verified packages
+      - name: Prepare verified draft (maintainer must validate devices before publication)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
           cd packages
-          mv BuckMe.apk BuckMe-2.2.0.apk
-          mv BuckMe-unsigned.ipa BuckMe-2.2.0-unsigned.ipa
-          unzip -tq BuckMe-2.2.0.apk
-          unzip -tq BuckMe-2.2.0-unsigned.ipa
-          sha256sum BuckMe-* BuckWatch-unsigned.zip > SHA256SUMS.txt
-          gh release create v2.2.0 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Buck Me v2.2.0" --notes "New Buck Me icon, purple iPhone launch screen, redesigned iPhone checking and savings cards, packaged previews and signed QR pass import. Payments finish in Cash App. Standalone watch builds are experimental. BuckWatch is an unsigned developer app bundle, not an iPhone install. Only the real payment card in the system wallet can make contactless purchases.
-
-          Android APK is test-signed. A previous install signed with another key may need removal, which erases local data. iPhone IPA requires signing before installation. These builds have not been tested on physical devices.
-
-          Independent project by Ksyusha (Ксюша). No card issuance, banking connection or live balance sync. Verify recipient and amount in Cash App." BuckMe-2.2.0.apk BuckMe-2.2.0-unsigned.ipa BuckMe-Wear.apk BuckWatch-unsigned.zip SHA256SUMS.txt
-
+          version="${GITHUB_REF_NAME#v}"
+          mv BuckMe.apk "BuckMe-$version.apk"
+          mv BuckMe-unsigned.ipa "BuckMe-$version-unsigned.ipa"
+          for file in "BuckMe-$version.apk" "BuckMe-$version-unsigned.ipa" BuckMe-Wear.apk BuckWatch-unsigned.zip; do
+            test -s "$file"
+            unzip -tq "$file"
+          done
+          sha256sum "BuckMe-$version.apk" "BuckMe-$version-unsigned.ipa" BuckMe-Wear.apk BuckWatch-unsigned.zip > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --generate-notes --title "Buck Me $GITHUB_REF_NAME" --notes "CI packages: Android APK is test-signed; iOS IPA and watchOS app require signing. Maintainer: verify installation, data migration, privacy and payment handoff on physical devices before publishing. Payments finish in the external provider; no bank sync or verified receipts." "BuckMe-$version.apk" "BuckMe-$version-unsigned.ipa" BuckMe-Wear.apk BuckWatch-unsigned.zip SHA256SUMS.txt
