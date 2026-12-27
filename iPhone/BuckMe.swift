@@ -102,7 +102,12 @@ struct Wallet: View {
 
     @AppStorage("budget") var budget = ""
     @AppStorage("people") var people = ""
-    @AppStorage("records") var records = Data()
+    @State var rows:[Item] = []
+    @State var storageIssue = false
+    @State var ready = false
+    @AppStorage("shine") var shine = 0.65
+    @State var previewMesh = false
+    @State var liveMessage = ""
     @State var unlocked = false
     @State var feedback = ""
     @State var tab = 0
@@ -130,9 +135,28 @@ struct Wallet: View {
         var group:String
         var cents:Int
     }
-    var rows:[Item] { (try? JSONDecoder().decode([Item].self,from:records)) ?? [] }
-    func write(_ list:[Item]){
-        if let data = try? JSONEncoder().encode(list){records = data}
+    func loadRecords(){
+        let d = UserDefaults.standard
+        do {
+            if let sealed = d.data(forKey:"sealedLedger"){
+                rows = try JSONDecoder().decode([Item].self,from:Vault.decrypt(sealed))
+            }else if let old = d.data(forKey:"records"),!old.isEmpty{
+                let list = try JSONDecoder().decode([Item].self,from:old)
+                guard write(list) else {storageIssue = true;return}
+            }
+            d.removeObject(forKey:"records")
+            ready = true;storageIssue = false
+        }catch{storageIssue = true}
+    }
+    @discardableResult func write(_ list:[Item])->Bool{
+        do {
+            let data = try JSONEncoder().encode(list)
+            let sealed = try Vault.encrypt(data)
+            guard try Vault.decrypt(sealed) == data else {throw CocoaError(.fileWriteUnknown)}
+            UserDefaults.standard.set(sealed,forKey:"sealedLedger")
+            rows = list
+            return true
+        }catch{feedback = "Unable to save securely. Your previous records are unchanged.";return false}
     }
     var month:[Item]{rows.filter{Calendar.current.isDate($0.date,equalTo:Date(),toGranularity:.month)}}
     func total(_ list:[Item])->Double { Double(list.reduce(0){$0 + $1.cents})/100 }
@@ -211,6 +235,16 @@ struct Wallet: View {
                 ProgressView(value:goal > 0 ? min(1,saved/goal) : 0).tint(lime)
                 if goal > 0 && saved >= goal {Label("Goal reached",systemImage:"star.fill").foregroundStyle(lime)}
                 action("Update savings",panel){start(3)}
+                if #available(iOS 16.1,*) {
+                    HStack{
+                        Button("Show % live"){
+                            Task{do{try await LiveGoal.update(bucket,saved,goal,start:true);liveMessage = "Progress visible on Lock Screen"}catch{liveMessage = "Live Activities unavailable"}}
+                        }.disabled(goal <= 0 || hide)
+                        Spacer()
+                        Button("End live"){Task{try? await LiveGoal.update(bucket,0,0,start:true);liveMessage = ""}}
+                    }
+                    if !liveMessage.isEmpty {Text(liveMessage).font(.caption)}
+                }
                 Text("Local tracker only. Review payments in Cash App.").font(.footnote).foregroundStyle(.secondary)
             }.padding(20)
         }.background(LinearGradient(colors:[violet.opacity(0.32),Color.black],startPoint:.topLeading,endPoint:.bottomTrailing))
@@ -225,12 +259,13 @@ struct Wallet: View {
                     Picker("Type",selection:$income){Text("Expense").tag(false);Text("Income").tag(true)}.pickerStyle(.segmented)
                     TextField("Amount (USD)",text:$entry).keyboardType(.decimalPad)
                     TextField("Note",text:$note)
+                    ReadReceipt(amount:$entry,note:$note)
                     Picker("Category",selection:$category){ForEach(categories,id:\.self){Text($0)}}
                     DatePicker("Date",selection:$when,in:...Date(),displayedComponents:.date)
                     Button(editingID == nil ? "Save entry" : "Save changes"){
                         guard let n = amountValue(entry),n > 0 else {feedback = "Enter a positive dollar amount";return}
                         let updated = Item(id:editingID ?? UUID(),date:when,title:String(note.prefix(80)),group:category,cents:Int((n*100).rounded())*(income ? 1 : -1))
-                        write([updated]+rows.filter{$0.id != editingID})
+                        guard write([updated]+rows.filter{$0.id != editingID}) else{return}
                         editingID = nil
                         note = "";entry = "";query = "";scope = 0;feedback = "Entry saved"
                     }
@@ -264,6 +299,7 @@ struct Wallet: View {
     }
     var friends:some View {
         NavigationStack {Form{
+            NavigationLink("Tap to pay · Apple Wallet"){PaymentSetup()}
             Section("Split a bill"){
                 TextField("Total in USD",text:$split).keyboardType(.decimalPad)
                 Stepper("\(count) people",value:$count,in:2...30)
@@ -291,6 +327,15 @@ struct Wallet: View {
     }
     var settings:some View {
         NavigationStack {Form{
+            Section("Tools"){
+                NavigationLink("Reminders"){Reminders()}
+                NavigationLink("Apple Wallet setup"){PaymentSetup()}
+                Button("3D foil viewer"){previewMesh = true}
+                Slider(value:$shine,in:0...1){Text("Foil strength")}
+                Text("Foil strength · "+String(Int(shine*100))+"%")
+            }.fullScreenCover(isPresented:$previewMesh){
+                VStack{Button("Close"){previewMesh = false};Prism(artwork:UIImage(contentsOfFile:photoURL(slot).path) ?? UIImage(named:"coast"+String(slot)) ?? UIImage(),strength:shine);Text("Drag to rotate · Pinch to zoom")}.background(.black)
+            }
             Section("Profile"){
                 TextField("Display name",text:$alias)
                 TextField("Savings goal name",text:potBinding)
@@ -324,7 +369,7 @@ struct Wallet: View {
                 Toggle("Device authentication",isOn:Binding(get:{lock},set:{if $0 {verify(true)}else{lock = false}}))
                 if !feedback.isEmpty {Text(feedback)}
             }
-            Section("Buck Me 2.0.0"){
+            Section("Buck Me 2.1.0"){
                 Text("By Ksyusha (Ксюша) · Independent local tracker. No bank synchronization.")
                 Link("Creator on GitHub",destination:URL(string:"https://github.com/y2kbeatzz-dot")!)
                 Link("Portfolio",destination:URL(string:"https://y2kbeatzz-dot.github.io/Ksyusha-Portfolio/")!)
@@ -337,7 +382,8 @@ struct Wallet: View {
     }
     var body:some View {
         Group{
-            if lock && !unlocked {
+            if storageIssue {VStack{Text("Ledger unavailable. Unlock your device and retry. Existing records are preserved.");Button("Retry"){loadRecords()}}.padding()}
+            else if lock && !unlocked {
                 VStack {Text("Buck Me").font(.largeTitle.bold());Button("Unlock"){verify(false)};Text(feedback)}
             } else {
                 TabView(selection:$tab){
@@ -347,7 +393,9 @@ struct Wallet: View {
                     settings.tabItem{Label("Studio",systemImage:"paintbrush.fill")}.tag(3)
                 }.onChange(of:tab){_ in feedback = ""}.sheet(isPresented:$edit){form}
             }
-        }.overlay { if lock && phase != .active { Color.black.ignoresSafeArea() } }.tint(lime).onChange(of:phase){s in
+        }.onAppear{if !ready {loadRecords()}}.onOpenURL{url in
+            if url.scheme == "buckme" {tab = ["cards":0,"activity":1,"people":2][url.host ?? ""] ?? 0}
+        }.overlay { if lock && phase != .active { Color.black.ignoresSafeArea() } }.tint(lime).onChange(of:hide){h in if h {if #available(iOS 16.1,*) {Task{try? await LiveGoal.update(bucket,0,0,start:true);liveMessage = ""}}}}.onChange(of:phase){s in
             if s == .background {auth?.invalidate();auth = nil;unlocked = false;edit = false;inspect = false}
         }
     }
@@ -394,6 +442,7 @@ struct Wallet: View {
             UserDefaults.standard.set(n,forKey:key("saved"))
             UserDefaults.standard.set(g,forKey:key("goal"))
             goalVersion += 1
+            if #available(iOS 16.1,*) {Task{try? await LiveGoal.update(bucket,n,g,start:false)}}
         }
         edit = false
     }
