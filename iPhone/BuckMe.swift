@@ -1,4 +1,6 @@
 import SwiftUI
+import PhotosUI
+import LocalAuthentication
 import CoreImage.CIFilterBuiltins
 
 @main struct BuckMe: App {
@@ -20,9 +22,9 @@ struct Wallet: View {
     @State var error = ""
     @State var request = ""
     @Environment(\.openURL) var openURL
-    let names = ["Afterglow","Lagoon","Heatwave"]
+    let names = ["Afterglow","Lagoon","Heatwave","Chrome","Gold","Orchid"]
     let lime = Color(red:0.92,green:1,blue:0.46)
-    let violet = Color(red:0.45,green:0.19,blue:0.91)
+    var violet:Color { [Color.purple,Color.teal,Color.pink][theme] }
     let panel = Color(red:0.16,green:0.11,blue:0.26)
     func value(_ key:String) -> String { UserDefaults.standard.string(forKey:key+String(slot)) ?? "" }
     func cash(_ n:Double) -> String { n.formatted(.currency(code:"USD")) }
@@ -45,11 +47,13 @@ struct Wallet: View {
         Button(action:task){Text(title).font(.headline).frame(maxWidth:.infinity,minHeight:50).background(color,in:RoundedRectangle(cornerRadius:17)).foregroundStyle(color == lime ? Color.black : Color.white)}
     }
     var card:some View {
-        ZStack {
-            Image("coast\(slot)").resizable().scaledToFit()
-            if flipped {
-                Image(uiImage:qr()).interpolation(.none).resizable().scaledToFit().padding(12).background(.white,in:RoundedRectangle(cornerRadius:12)).padding(18).rotation3DEffect(.degrees(180),axis:(0,1,0))
-            } else {
+        Color.clear.aspectRatio(1080.0/660,contentMode:.fit).overlay {
+            ZStack {
+            skin.rotation3DEffect(.degrees(flipped ? 180 : 0),axis:(0,1,0))
+            if !tag.isEmpty {
+                Image(uiImage:qr()).interpolation(.none).resizable().scaledToFit().padding(12).background(.white,in:RoundedRectangle(cornerRadius:12)).padding(18).modifier(CardTurn(angle:flipped ? 180 : 0,back:true))
+            }
+            Group {
                 VStack(alignment:.leading){
                     Text("Buck Me").font(.title.bold().italic())
                     Spacer()
@@ -57,29 +61,237 @@ struct Wallet: View {
                     Text(value("name").isEmpty ? names[slot] : value("name")).bold().foregroundStyle(lime)
                 }.frame(maxWidth:.infinity,alignment:.leading).padding(20)
             }
-        }.aspectRatio(1080.0/660,contentMode:.fit).clipShape(RoundedRectangle(cornerRadius:24))
-        .rotation3DEffect(.degrees((flipped ? 180.0 : 0.0)+Double(offset.width)/6),axis:(0,1,0))
-        .rotation3DEffect(.degrees(-Double(offset.height)/7),axis:(1,0,0))
+            .modifier(CardTurn(angle:flipped ? 180 : 0,back:false))
+            }
+        }.clipShape(RoundedRectangle(cornerRadius:24))
+        .rotation3DEffect(.degrees(motion ? min(18,max(-18,Double(offset.width)/6)) : 0),axis:(0,1,0))
+        .rotation3DEffect(.degrees(motion ? min(16,max(-16,-Double(offset.height)/7)) : 0),axis:(1,0,0))
         .onTapGesture { flip() }
         .simultaneousGesture(DragGesture(minimumDistance:10).onChanged { offset = $0.translation }.onEnded { _ in withAnimation(.spring()){offset = .zero} })
     }
-    func flip(){ if tag.isEmpty { start(0) } else { withAnimation(.easeInOut(duration:0.36)){flipped.toggle()} } }
-    var body:some View {
+    func flip(){ if tag.isEmpty { start(0) } else { if vibrate { UIImpactFeedbackGenerator(style:.light).impactOccurred() };withAnimation(motion ? .easeInOut(duration:0.3) : nil){flipped.toggle()} } }
+    @Environment(\.scenePhase) var phase
+    @AppStorage("lock") var lock = false
+    @AppStorage("hide") var hide = false
+    @AppStorage("vibrate") var vibrate = true
+    @AppStorage("motion") var motion = true
+    @AppStorage("theme") var theme = 0
+    @AppStorage("alias") var alias = ""
+    @AppStorage("pot") var pot = "Family savings"
+    @AppStorage("budget") var budget = ""
+    @AppStorage("people") var people = ""
+    @AppStorage("records") var records = Data()
+    @State var unlocked = false
+    @State var feedback = ""
+    @State var tab = 0
+    @State var query = ""
+    @State var scope = 0
+    @State var note = ""
+    @State var entry = ""
+    @State var income = false
+    @State var category = "Food"
+    @State var when = Date()
+    @State var person = ""
+    @State var split = ""
+    @State var count = 2
+    @State var deleting: Item?
+    @State var revision = 0
+    @State var photo: PhotosPickerItem?
+    @State var busy = false
+    @State var auth: LAContext?
+    let categories = ["Food","Rent","Travel","Games","Bills","Work","Other"]
+    struct Item: Codable,Identifiable {
+        var id = UUID()
+        var date:Date
+        var title:String
+        var group:String
+        var cents:Int
+    }
+    var rows:[Item] { (try? JSONDecoder().decode([Item].self,from:records)) ?? [] }
+    func write(_ list:[Item]){
+        if let data = try? JSONEncoder().encode(list){records = data}
+    }
+    var month:[Item]{rows.filter{Calendar.current.isDate($0.date,equalTo:Date(),toGranularity:.month)}}
+    func total(_ list:[Item])->Double { Double(list.reduce(0){$0 + $1.cents})/100 }
+    func amountValue(_ s:String)->Double? {
+        let text = s.replacingOccurrences(of:",",with:".")
+        return text.range(of:"^[0-9]{1,8}([.][0-9]{1,2})?$",options:.regularExpression) == nil ? nil : Double(text)
+    }
+    var contacts:[String]{people.split(separator:",").map(String.init)}
+    func masked(_ n:Double)->String { hide ? "••••" : cash(n) }
+    var spending:Double { -total(month.filter{$0.cents < 0}) }
+    var limit:Double { amountValue(budget) ?? 0 }
+    func verify(_ enabling:Bool){
+        let c = LAContext()
+        auth = c
+        c.evaluatePolicy(.deviceOwnerAuthentication, localizedReason:"Unlock Buck Me"){ ok,_ in
+            DispatchQueue.main.async {
+                guard auth === c else {return}
+                auth = nil
+                if ok { unlocked = true;lock = true;feedback = "" }
+                else {feedback = "Unlock failed. Check device security and retry."}
+            }
+        }
+    }
+    func photoURL(_ index:Int)->URL {
+        FileManager.default.urls(for:.documentDirectory,in:.userDomainMask)[0].appendingPathComponent("skin\(index).jpg")
+    }
+    @ViewBuilder var skin:some View {
+        if let custom = UIImage(contentsOfFile:photoURL(slot).path) {
+            Color.black.overlay(Image(uiImage:custom).resizable().scaledToFill()).clipped()
+              .overlay(LinearGradient(colors:[.black.opacity(0.4),.clear,.black.opacity(0.8)],startPoint:.top,endPoint:.bottom))
+        } else { Image("coast\(slot)").resizable() }
+    }
+    var dashboard: some View {
         ScrollView {
             VStack(alignment:.leading,spacing:16){
                 HStack { Text("Buck Me").font(.largeTitle.weight(.black).italic());Spacer();Button("Edit card"){start(0)}.tint(lime) }
-                Text(tag.isEmpty ? "Set up your $Cashtag in Edit card" : "$"+tag).foregroundStyle(.secondary)
-                card
-                HStack { ForEach(0..<3,id:\.self){ i in action(names[i],i == slot ? violet : panel){slot = i; flipped = false} } }
-                HStack { action("↗  Pay",lime){start(1)};action("↙  Request",violet){start(tag.isEmpty ? 0 : 2)} }
+                Text([alias,tag.isEmpty ? "Set up your $Cashtag" : "$"+tag].filter{!$0.isEmpty}.joined(separator:"   ·   ")).foregroundStyle(.secondary)
+                card.id(revision)
+                ScrollView(.horizontal,showsIndicators:false){
+                    HStack {ForEach(names.indices,id:\.self){i in
+                        Button {slot = i;flipped = false;if vibrate {UISelectionFeedbackGenerator().selectionChanged()}} label:{
+                            VStack{Image("coast\(i)").resizable().frame(width:79,height:47).clipShape(RoundedRectangle(cornerRadius:10));Text(names[i]).font(.caption.bold())}
+                            .padding(5).background(i == slot ? violet : panel,in:RoundedRectangle(cornerRadius:14)).foregroundStyle(.white)
+                        }
+                    }}
+                }
+                HStack {action("↗ Pay",lime){start(1)};action("↙ Request",violet){start(tag.isEmpty ? 0 : 2)}}
                 action(flipped ? "Show front" : "Show my QR",panel){flip()}
-                Text("Family savings").font(.title2.bold())
-                Text(cash(saved)+"  /  "+(goal > 0 ? cash(goal) : "Set a goal")).bold().foregroundStyle(lime)
+                HStack{Text("This month").font(.title2.bold());Spacer();Button(hide ? "Reveal":"Hide"){hide.toggle()}}
+                Text(masked(total(month))).font(.largeTitle.bold()).foregroundStyle(lime)
+                Text("Net of your manual entries").font(.caption)
+                HStack{Text("In  "+masked(total(month)+spending));Spacer();Text("Out  "+masked(spending))}
+                if limit > 0 { ProgressView(value:min(1,spending/limit)).tint(lime);Text("Budget left  "+masked(limit-spending)) }
+                action("Record activity",panel){tab = 1}
+                Text(pot.isEmpty ? "Savings" : pot).font(.title2.bold())
+                Text(masked(saved)+"  /  "+(goal > 0 ? masked(goal) : "Set a goal")).bold().foregroundStyle(lime)
                 ProgressView(value:goal > 0 ? min(1,saved/goal) : 0).tint(lime)
+                if goal > 0 && saved >= goal {Label("Goal reached",systemImage:"star.fill").foregroundStyle(lime)}
                 action("Update savings",panel){start(3)}
-                Text("Local tracker only. Review payments in Cash App.\nIndependent project by Ksyusha (Ксюша)").font(.footnote).foregroundStyle(.secondary)
+                Text("Local tracker only. Review payments in Cash App.").font(.footnote).foregroundStyle(.secondary)
             }.padding(20)
-        }.background(Color(red:0.06,green:0.04,blue:0.13).ignoresSafeArea()).sheet(isPresented:$edit){ form }
+        }.background(LinearGradient(colors:[violet.opacity(0.32),Color.black],startPoint:.topLeading,endPoint:.bottomTrailing))
+    }
+    var filtered:[Item] {
+        (scope == 0 ? rows : month).filter{query.isEmpty || ($0.title+" "+$0.group).localizedCaseInsensitiveContains(query)}.sorted{$0.date > $1.date}
+    }
+    var activity:some View {
+        NavigationStack{
+            List{
+                Section("Manual entry"){
+                    Picker("Type",selection:$income){Text("Expense").tag(false);Text("Income").tag(true)}.pickerStyle(.segmented)
+                    TextField("Amount (USD)",text:$entry).keyboardType(.decimalPad)
+                    TextField("Note",text:$note)
+                    Picker("Category",selection:$category){ForEach(categories,id:\.self){Text($0)}}
+                    DatePicker("Date",selection:$when,in:...Date(),displayedComponents:.date)
+                    Button("Save entry"){
+                        guard let n = amountValue(entry),n > 0 else {feedback = "Enter a positive dollar amount";return}
+                        write([Item(date:when,title:String(note.prefix(80)),group:category,cents:Int((n*100).rounded())*(income ? 1 : -1))]+rows)
+                        note = "";entry = "";query = "";scope = 0;feedback = "Entry saved"
+                    }
+                    if !feedback.isEmpty {Text(feedback)}
+                }
+                Section("Expenses this month"){
+                    if spending == 0 {Text("No expenses recorded")}
+                    ForEach(categories,id:\.self){c in
+                        let n = -total(month.filter{$0.group == c && $0.cents < 0})
+                        if n > 0 {VStack{HStack{Text(c);Spacer();Text(masked(n))};ProgressView(value:n/spending).tint(lime)}}
+                    }
+                }
+                Section("Activity"){
+                    Picker("Period",selection:$scope){Text("All").tag(0);Text("This month").tag(1)}.pickerStyle(.segmented)
+                    TextField("Search notes or category",text:$query)
+                    ForEach(filtered){r in
+                        HStack{VStack(alignment:.leading){Text(r.title.isEmpty ? r.group : r.title);Text(r.group+" · "+r.date.formatted(date:.abbreviated,time:.omitted)).font(.caption)};Spacer();Text(masked(Double(r.cents)/100))}
+                        .swipeActions{Button("Delete",role:.destructive){deleting = r}}
+                    }
+                    if !filtered.isEmpty && !hide {
+                        ShareLink(item:filtered.map{ $0.date.ISO8601Format()+" • "+$0.group+" • "+$0.title+" • "+cash(Double($0.cents)/100) }.joined(separator:"\n")){Text("Share filtered report")}
+                    }
+                }
+            }.navigationTitle("Activity").alert("Remove this entry?",isPresented:Binding(get:{deleting != nil},set:{if !$0{deleting = nil}})){
+                Button("Delete",role:.destructive){write(rows.filter{$0.id != deleting?.id})};Button("Cancel",role:.cancel){}
+            }
+        }
+    }
+    var friends:some View {
+        NavigationStack {Form{
+            Section("Split a bill"){
+                TextField("Total in USD",text:$split).keyboardType(.decimalPad)
+                Stepper("\(count) people",value:$count,in:2...30)
+                if let sum = amountValue(split),sum > 0 {
+                    let cents = Int((sum*100).rounded())
+                    let base = cents/count
+                    Text(cash(Double(base)/100)+" each")
+                    if cents%count > 0 {Text("\(cents%count) people add one cent each.")}
+                    if base >= 100 && !tag.isEmpty {Button("Request base share"){start(2);first = String(format:"%.2f",Double(base)/100)}}
+                }
+            }
+            Section("Saved Cashtags"){
+                TextField("$Cashtag",text:$person).textInputAutocapitalization(.never).autocorrectionDisabled()
+                Button("Save contact"){
+                    let t = person.hasPrefix("$") ? String(person.dropFirst()) : person
+                    guard t.range(of:"^(?=.*[A-Za-z])[A-Za-z0-9]{1,20}$",options:.regularExpression) != nil,!contacts.contains(where:{$0.lowercased()==t.lowercased()}) else {feedback = "Check the tag or existing contacts";return}
+                    people = (contacts+[t]).joined(separator:",");person = "";feedback = ""
+                }
+                if !feedback.isEmpty {Text(feedback)}
+                ForEach(contacts,id:\.self){t in Button("Pay $"+t){start(1);first = t}.swipeActions{Button("Remove",role:.destructive){people = contacts.filter{$0 != t}.joined(separator:",")}}}
+            }
+            if !tag.isEmpty {ShareLink(item:"https://cash.app/$"+tag){Text("Share my payment link")}}
+        }.navigationTitle("People")}
+    }
+    var settings:some View {
+        NavigationStack {Form{
+            Section("Profile"){
+                TextField("Display name",text:$alias)
+                TextField("Savings goal name",text:$pot)
+                TextField("Monthly budget (USD)",text:$budget).keyboardType(.decimalPad)
+                if !budget.isEmpty && limit == 0 {Text("Use a positive amount to enable budgeting")}
+            }
+            Section("Card studio · "+names[slot]){
+                Picker("Theme",selection:$theme){Text("Violet").tag(0);Text("Ocean").tag(1);Text("Rose").tag(2)}
+                PhotosPicker("Choose card artwork",selection:$photo,matching:.images).disabled(busy).onChange(of:photo){ item in
+                    guard let item else {return}
+                    let index = slot
+                    busy = true
+                    Task { @MainActor in
+                        defer { busy = false;photo = nil }
+                        do {
+                            guard let d = try await item.loadTransferable(type:Data.self),let im = UIImage(data:d),let thumb = await im.byPreparingThumbnail(ofSize:CGSize(width:1500,height:1500)),let jpg = thumb.jpegData(compressionQuality:0.88) else {throw CocoaError(.fileReadCorruptFile)}
+                            try jpg.write(to:photoURL(index),options:[.atomic,.completeFileProtection]);revision += 1;feedback = "Artwork saved"
+                        }catch{feedback = "Could not save this image"}
+                    }
+                }
+                Button("Restore original artwork"){try? FileManager.default.removeItem(at:photoURL(slot));revision += 1}
+                Toggle("Haptics",isOn:$vibrate);Toggle("Card motion",isOn:$motion)
+            }
+            Section("Privacy"){
+                Toggle("Hide totals",isOn:$hide)
+                Toggle("Device authentication",isOn:Binding(get:{lock},set:{if $0 {verify(true)}else{lock = false}}))
+                if !feedback.isEmpty {Text(feedback)}
+            }
+            Section("Buck Me 2.0.0"){
+                Text("By Ksyusha (Ксюша) · Independent local tracker. No bank synchronization.")
+                Link("Releases and updates",destination:URL(string:"https://github.com/y2kbeatzz-dot/Buck-me/releases")!)
+            }
+        }.navigationTitle("Studio")}
+    }
+    var body:some View {
+        Group{
+            if lock && !unlocked {
+                VStack {Text("Buck Me").font(.largeTitle.bold());Button("Unlock"){verify(false)};Text(feedback)}
+            } else {
+                TabView(selection:$tab){
+                    dashboard.tabItem{Label("Wallet",systemImage:"creditcard.fill")}.tag(0)
+                    activity.tabItem{Label("Activity",systemImage:"chart.bar.fill")}.tag(1)
+                    friends.tabItem{Label("People",systemImage:"person.2.fill")}.tag(2)
+                    settings.tabItem{Label("Studio",systemImage:"paintbrush.fill")}.tag(3)
+                }.onChange(of:tab){_ in feedback = ""}.sheet(isPresented:$edit){form}
+            }
+        }.tint(lime).onChange(of:phase){s in
+            if s == .background {auth?.invalidate();auth = nil;unlocked = false;edit = false}
+        }
     }
     var form:some View {
         NavigationStack {
@@ -107,7 +319,7 @@ struct Wallet: View {
                 tag = name
                 UserDefaults.standard.set(String(second.prefix(21)),forKey:"name"+String(slot))
                 UserDefaults.standard.set(digits,forKey:"last"+String(slot))
-                flipped = false
+                revision += 1;flipped = false
             } else if let url = URL(string:"https://cash.app/$"+name){openURL(url)}
         } else {
             func amount(_ s:String) -> Double? {
@@ -123,5 +335,16 @@ struct Wallet: View {
             saved = n;goal = g
         }
         edit = false
+    }
+}
+
+
+struct CardTurn: AnimatableModifier {
+    var angle:Double
+    let back:Bool
+    var animatableData:Double {get{angle} set{angle = newValue}}
+    func body(content:Content)->some View {
+        content.opacity((angle >= 90) == back ? 1 : 0)
+            .rotation3DEffect(.degrees(angle - (back ? 180 : 0)),axis:(0,1,0))
     }
 }

@@ -10,6 +10,7 @@ targets:
         buildPhase: resources
     settings:
       base:
+        INFOPLIST_KEY_NSFaceIDUsageDescription: Unlock your local Buck Me records
         PRODUCT_BUNDLE_IDENTIFIER: com.ksyusha.buckme
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Buck Me
@@ -19,5 +20,6 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
 
-        MARKETING_VERSION: "1.0.0"
-        CURRENT_PROJECT_VERSION: "2"
+        MARKETING_VERSION: "2.0.0"
+        CURRENT_PROJECT_VERSION: "3"
+
