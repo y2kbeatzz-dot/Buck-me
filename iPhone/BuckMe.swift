@@ -69,7 +69,7 @@ struct Wallet: View {
         Button(action:task){Text(title).font(.headline).frame(maxWidth:.infinity,minHeight:50).background(color,in:RoundedRectangle(cornerRadius:17)).foregroundStyle(color == lime ? Color.black : Color.white)}
     }
     var card:some View {
-        Color.clear.aspectRatio(1080.0/660,contentMode:.fit).overlay {
+        Color.clear.aspectRatio(inspect ? 1080.0/660 : 2.05,contentMode:.fit).overlay {
             ZStack {
             skin.rotation3DEffect(.degrees(flipped ? 180 : 0),axis:(0,1,0))
             if !tag.isEmpty {
@@ -77,11 +77,14 @@ struct Wallet: View {
             }
             Group {
                 VStack(alignment:.leading){
-                    Text("Buck Me").font(.title.bold().italic())
+                    Text("buckme").font(.headline.bold().italic())
                     Spacer()
-                    Text(value("last").isEmpty ? "LINK CARD" : "••••   "+value("last")).font(.title2.bold())
-                    Text(value("name").isEmpty ? names[slot] : value("name")).bold().foregroundStyle(lime)
-                }.frame(maxWidth:.infinity,alignment:.leading).padding(20)
+                    Text(masked(total(rows))).font(.system(size:42,weight:.black,design:.rounded)).lineLimit(1).minimumScaleFactor(0.42).frame(maxWidth:.infinity,alignment:.trailing)
+                    Spacer()
+                    Label("Checking Account · Manual",systemImage:"creditcard").font(.subheadline.bold()).padding(7).frame(maxWidth:.infinity,alignment:.leading).overlay(Capsule().stroke(.white.opacity(0.7)))
+                    if inspect {Text("••••   "+value("last"))
+                    Text(value("name").isEmpty ? names[slot] : value("name")).bold().foregroundStyle(lime)}
+                }.frame(maxWidth:.infinity,alignment:.leading).padding(12).background(.black.opacity(0.35))
             }
             .modifier(CardTurn(angle:flipped ? 180 : 0,back:false))
             }
@@ -191,12 +194,33 @@ struct Wallet: View {
               .overlay(LinearGradient(colors:[.black.opacity(0.4),.clear,.black.opacity(0.8)],startPoint:.top,endPoint:.bottom))
         } else { Image("coast\(slot)").resizable() }
     }
+    var savingsTile:some View {
+        VStack(spacing:7){
+            Button{start(3)} label:{
+                VStack(spacing:7){
+                    Image("piggy").resizable().scaledToFit().frame(maxWidth:.infinity,maxHeight:142).background(Color(red:0.96,green:0.93,blue:1),in:RoundedRectangle(cornerRadius:14))
+                    Text(masked(saved)).font(.title.bold()).foregroundStyle(violet)
+                    ProgressView(value:goal > 0 ? min(1,saved/goal) : 0).tint(violet).padding(.horizontal,40)
+                    Text(goal <= 0 ? "Set your first goal" : saved >= goal ? "Goal reached!" : masked(goal-saved)+" to next goal").font(.subheadline)
+                }
+            }
+            Menu {
+                ForEach(buckets.indices,id: \.self){i in Button(buckets[i]){bucket = i}}
+            } label:{
+                HStack {Image(systemName:"tray.full");Text(pot.isEmpty ? buckets[bucket] : pot);Spacer();Image(systemName:"chevron.down")}.padding(10).overlay(Capsule().stroke(.gray.opacity(0.6)))
+            }
+        }.buttonStyle(.plain).foregroundStyle(panel).padding(10).background(.white,in:RoundedRectangle(cornerRadius:20)).overlay(RoundedRectangle(cornerRadius:20).stroke(panel,lineWidth:2)).id(goalVersion)
+    }
+    @State var perks = false
     var dashboard: some View {
         ScrollView {
-            VStack(alignment:.leading,spacing:16){
-                HStack { Text("Buck Me").font(.largeTitle.weight(.black).italic()).onTapGesture{taps += 1;if taps == 7 {slot = 19;taps = 0;flipped = false}};Spacer();Button("Edit card"){start(0)}.tint(lime) }
-                Text([badge,alias,pronouns,tag.isEmpty ? "Set up your $Cashtag" : "$"+tag].filter{!$0.isEmpty}.joined(separator:"   ·   ")).foregroundStyle(.secondary)
-                if !bio.isEmpty {Text(bio).font(.caption).lineLimit(3)}
+            VStack(alignment:.leading,spacing:12){
+                HStack {
+                    Text("ƀ").font(.largeTitle.weight(.black).italic()).onTapGesture{taps += 1;if taps == 7 {slot = 19;taps = 0;flipped = false}}
+                    Spacer()
+                    Button{hide.toggle()}label:{Image(systemName:hide ? "eye.slash":"eye").frame(width:44,height:44)}.accessibilityLabel(hide ? "Reveal amounts":"Hide amounts")
+                    Button{start(0)}label:{Label(tag.isEmpty ? "Set up" : "$"+tag,systemImage:"person.crop.circle.fill").lineLimit(1).font(.headline)}
+                }.foregroundStyle(violet)
                 card.id(revision).modifier(Drift(active:gyro && motion && !flipped && !inspect))
                     .contextMenu {
                         Button("Inspect card"){inspect = true}
@@ -207,6 +231,19 @@ struct Wallet: View {
                     .fullScreenCover(isPresented:$inspect){
                         VStack{HStack{Text(names[slot]).bold();Spacer();Button("Close"){inspect = false}};Spacer();card;Spacer()}.padding()
                     }
+                savingsTile
+                DisclosureGroup("✦    Perks",isExpanded:$perks){
+                    Text(progression ? "★  "+String(xp)+" XP · "+(xp >= 100 ? "Goal champion" : "Saver") : "Progression is off")
+                    Button("Browse designs"){tab = 3}
+                }.padding(14).background(.white,in:RoundedRectangle(cornerRadius:13)).foregroundStyle(panel).tint(violet)
+                HStack {action("↗ Pay",lime){start(1)};action("↙ Request",violet){start(tag.isEmpty ? 0 : 2)}}
+                action("Tap to pay · Apple Wallet",panel){paySetup = true}
+                    .sheet(isPresented:$paySetup){NavigationStack{PaymentSetup().toolbar{Button("Close"){paySetup = false}}}}
+                action(flipped ? "Show front" : "Show my QR",panel){flip()}
+                VStack(alignment:.leading,spacing:14){
+                action("Edit card",panel){start(0)}
+                Text([badge,alias,pronouns,tag.isEmpty ? "Set up your $Cashtag" : "$"+tag].filter{!$0.isEmpty}.joined(separator:"   ·   ")).foregroundStyle(.secondary)
+                if !bio.isEmpty {Text(bio).font(.caption).lineLimit(3)}
                 ScrollView(.horizontal,showsIndicators:false){
                     HStack {ForEach(names.indices,id:\.self){i in
                         Button {slot = i;flipped = false;if vibrate {UISelectionFeedbackGenerator().selectionChanged()}} label:{
@@ -215,10 +252,6 @@ struct Wallet: View {
                         }
                     }}
                 }
-                HStack {action("↗ Pay",lime){start(1)};action("↙ Request",violet){start(tag.isEmpty ? 0 : 2)}}
-                action("Tap to pay · Apple Wallet",panel){paySetup = true}
-                    .sheet(isPresented:$paySetup){NavigationStack{PaymentSetup().toolbar{Button("Close"){paySetup = false}}}}
-                action(flipped ? "Show front" : "Show my QR",panel){flip()}
                 HStack{Text("This month").font(.title2.bold());Spacer();Button(hide ? "Reveal":"Hide"){hide.toggle()}}
                 Text(masked(total(month))).font(.largeTitle.bold()).foregroundStyle(lime)
                 Text("Net of your manual entries").font(.caption)
@@ -250,8 +283,9 @@ struct Wallet: View {
                     if !liveMessage.isEmpty {Text(liveMessage).font(.caption)}
                 }
                 Text("Local tracker only. Review payments in Cash App.").font(.footnote).foregroundStyle(.secondary)
-            }.padding(20)
-        }.background(LinearGradient(colors:[violet.opacity(0.32),Color.black],startPoint:.topLeading,endPoint:.bottomTrailing))
+                }.padding().background(panel,in:RoundedRectangle(cornerRadius:20))
+            }.padding(.horizontal,16).padding(.bottom,28)
+        }.background(Color(red:0.96,green:0.95,blue:0.98).ignoresSafeArea()).toolbarBackground(.black,for:.tabBar).toolbarBackground(.visible,for:.tabBar)
     }
     var filtered:[Item] {
         (scope == 0 ? rows : month).filter{query.isEmpty || ($0.title+" "+$0.group).localizedCaseInsensitiveContains(query)}.sorted{$0.date > $1.date}
@@ -396,7 +430,7 @@ struct Wallet: View {
     }
     var body:some View {
         Group{
-            if storageIssue {VStack{Text("Ledger unavailable. Unlock your device and retry. Existing records are preserved.");Button("Retry"){loadRecords()}}.padding()}
+            if !ready && !storageIssue {ProgressView()} else if storageIssue {VStack{Text("Ledger unavailable. Unlock your device and retry. Existing records are preserved.");Button("Retry"){loadRecords()}}.padding()}
             else if lock && !unlocked {
                 VStack {Text("Buck Me").font(.largeTitle.bold());Button("Unlock"){verify(false)};Text(feedback)}
             } else {
@@ -423,9 +457,19 @@ struct Wallet: View {
                 }
                 if mode == 3 { TextField("Goal in USD",text:$second).keyboardType(.decimalPad) }
                 if mode == 2 {TextField("Note or emoji",text:$message).onChange(of:message){_ in request = ""}}
-                if mode == 1 { Text("Check the recipient and enter the amount in Cash App.") }
+                if mode == 1 {
+                    TextField("Amount in USD",text:$second).keyboardType(.decimalPad).onChange(of:second){_ in request = ""}
+                    Text("Enter the amount again and confirm the recipient in Cash App.")
+                }
                 if !error.isEmpty { Text(error).foregroundStyle(.red) }
-                if request.isEmpty { Button(["Save","Open Cash App","Prepare request","Save"][mode]){submit()} }
+                if request.isEmpty { Button(["Save","Review payment","Prepare request","Save"][mode]){submit()} }
+                else if mode == 1 {
+                    Text(request).bold()
+                    Button("Continue to Cash App"){
+                        let t = first.hasPrefix("$") ? String(first.dropFirst()) : first
+                        if let u = URL(string:"https://cash.app/$"+t){openURL(u){ok in if !ok {error = "Could not open Cash App"}}}
+                    }
+                }
                 else { Text(request);ShareLink(item:request);Button("Edit amount"){request = ""} }
             }.navigationTitle(["Edit card","Pay","Request","Manual savings"][mode]).toolbar{Button("Close"){edit = false}}
             .onChange(of:first){ _ in request = "" }
@@ -441,7 +485,10 @@ struct Wallet: View {
                 UserDefaults.standard.set(String(second.prefix(21)),forKey:"name"+String(slot))
                 UserDefaults.standard.set(digits,forKey:"last"+String(slot))
                 revision += 1;flipped = false
-            } else if let url = URL(string:"https://cash.app/$"+name){openURL(url)}
+            } else {
+                guard let n = amountValue(second),n >= 1 else {error = "Enter at least $1";return}
+                error = "";request = cash(n)+" to $"+name;return
+            }
         } else {
             func amount(_ s:String) -> Double? {
                 let v = s.replacingOccurrences(of:",",with:".")

@@ -55,3 +55,27 @@ fs.writeFileSync(icon+'Buck.png',c.toBuffer('image/png'))
 let info={version:1,author:'xcode'}
 fs.writeFileSync(icon+'Contents.json',JSON.stringify({images:[{filename:'Buck.png',idiom:'universal',platform:'ios',size:'1024x1024'}],info}))
 fs.writeFileSync('iPhone/Assets.xcassets/Contents.json',JSON.stringify({info}))
+// A violet piggy bank with a floating gold coin, drawn at 3x.
+{
+ const canvas=createCanvas(900,330),ctx=canvas.getContext('2d')
+ ctx.translate(450,0)
+ const oval=(x,y,w,h,fill,angle=0)=>{ctx.fillStyle=fill;ctx.beginPath();ctx.ellipse(x,y,w,h,angle,0,2*Math.PI);ctx.fill()}
+ const ink='#551898'
+ oval(0,299,165,14,'#7937ca24')
+ for(let x of [-68,53])oval(x,263,24,39,ink)
+ ctx.strokeStyle=ink;ctx.lineWidth=10;ctx.beginPath();ctx.arc(-127,184,21,0,5.7);ctx.stroke()
+ let gloss=ctx.createRadialGradient(-43,124,5,-15,174,139)
+ gloss.addColorStop(0,'#f7deff');gloss.addColorStop(.62,'#cb98ff');gloss.addColorStop(1,'#7220ca')
+ oval(0,191,127,98,gloss)
+ oval(65,124,25,39,'#a760f1',.6);oval(66,123,12,24,'#fdbafb',.6)
+ oval(-22,111,39,6,ink,-.08)
+ oval(64,186,8,13,ink);oval(66,181,3,4,'white')
+ oval(48,208,15,7,'#f590ce')
+ oval(115,215,34,27,ink);oval(119,211,32,25,'#ffbbe6')
+ for(let x of [111,130])oval(x,210,4,9,ink)
+ oval(-32,53,36,41,'#df8320',.32);oval(-26,51,34,39,'#ffde68',.32);oval(-26,51,25,30,'#ffad24',.32)
+ ctx.fillStyle='#fff4aa';ctx.font='bold 43px sans-serif';ctx.fillText('$',-39,66)
+ for(let [x,y,r] of [[-168,99,18],[161,134,22],[197,225,9],[-100,47,9]]){
+ ctx.beginPath();for(let i=0;i<8;i++){let d=i%2?r*.3:r;ctx.lineTo(x+d*Math.cos(i*Math.PI/4),y+d*Math.sin(i*Math.PI/4))}ctx.fillStyle='#ae69fa';ctx.fill()}
+ fs.writeFileSync(out+'piggy.png',canvas.toBuffer('image/png'))
+}
