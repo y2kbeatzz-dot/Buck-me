@@ -24,7 +24,10 @@ public class MainActivity extends Activity implements SensorEventListener {
  String[] themes={"Buck Me Classic", "Vice Purple", "Miami Sunset", "Neon Paradise", "Tropical Nights", "Cyberpunk", "Midnight Black", "Gothic Romance", "Lavender Blush", "Angelic", "Retro Arcade", "Ocean Breeze", "Bubblegum Pink", "Christmas", "Halloween", "Ksyusha Special Edition"};
  int bg=0xff100b20, panel=0xff261c40, lime=0xffeaff76, muted=0xffc1b2de;
  int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
- String get(String k){return p.getString(k,"");}
+ String[] buckets={"Family savings","Vacation","Emergency fund","Gaming setup","Christmas","Car"};
+ int bucket(){return p.getInt("bucket",0);}
+ String actual(String k){return bucket()>0&&(k.equals("pot")||k.equals("saved")||k.equals("goal"))?k+bucket():k;}
+ String get(String k){return p.getString(actual(k),"");}
  String tag(){return get("tag");}
  String url(){return "https://cash.app/$"+tag();}
  GradientDrawable shape(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
@@ -49,7 +52,7 @@ public class MainActivity extends Activity implements SensorEventListener {
   accent=new int[]{0xff7536e9,0xff9945ff,0xffda4162,0xff008565,0xff14768c,0xff4157ed,0xff24242c,0xff882039,0xff9462c3,0xff477daa,0xffbe38aa,0xff007f96,0xffd53d92,0xff19734a,0xffbd510d,0xffa137ce}[p.getInt("theme",0)];
   LinearLayout head=box(0);TextView logo=label("Buck Me",34,Color.WHITE);logo.setTypeface(Typeface.create("sans-serif-black",3));logo.setLetterSpacing(-.06f);logo.setOnClickListener(v->{if(++taps==7){taps=0;page=0;choose(19);toast("Ксюша ✦");}});part(head,logo,2);part(head,button("Edit card",panel,()->form(0)),1);add(head,50,0);
   nav();if(page==1){activity();return;}if(page==2){people();return;}if(page==3){studio();return;}
-  if(!get("alias").isEmpty())add(label(get("alias"),20,Color.WHITE),-1,12);
+  if(!get("alias").isEmpty())add(label(get("alias")+"   "+get("pronouns"),20,Color.WHITE),-1,12);if(!get("bio").isEmpty())add(label(get("bio"),14,muted),-1,4);
   add(label(tag().isEmpty()?"Set up your $Cashtag in Edit card":"$"+tag(),16,muted),-1,10);
   card=new FrameLayout(this);card.setCameraDistance(dp(1350));card.setBackground(shape(panel,24));card.setClipToOutline(true);card.setElevation(dp(9));add(card,205,18);
   FrameLayout sized=card;sized.post(()->{sized.getLayoutParams().height=Math.round(sized.getWidth()*660f/1080);sized.requestLayout();});
@@ -60,15 +63,21 @@ public class MainActivity extends Activity implements SensorEventListener {
     case 0:held=false;touching=true;v.postDelayed(hold,550);x=e.getX();y=e.getY();drag=false;break;
     case 2:float dx=e.getX()-x,dy=e.getY()-y;if(Math.abs(dx)+Math.abs(dy)>dp(7)){drag=true;v.removeCallbacks(hold);}
      if(flag("still"))break;v.setRotationY(Math.max(-19,Math.min(19,dx/dp(5))));v.setRotationX(Math.max(-15,Math.min(15,-dy/dp(5))));break;
-    case 1:case 3:touching=false;v.removeCallbacks(hold);if(held)return true;if(e.getActionMasked()==1&&Math.abs(e.getX()-x)>dp(80)){choose((slot+(e.getX()<x?1:19))%20);return true;}v.animate().rotationX(0).rotationY(0).setDuration(170).start();if(!drag&&e.getActionMasked()==1)v.performClick();break;}return true;}});
+    case 1:case 3:touching=false;v.removeCallbacks(hold);if(held){v.setRotationY(0);v.setRotationX(0);return true;}if(e.getActionMasked()==1&&Math.abs(e.getX()-x)>dp(80)){choose((slot+(e.getX()<x?1:19))%20);return true;}v.animate().rotationX(0).rotationY(0).setDuration(170).start();if(!drag&&e.getActionMasked()==1)v.performClick();break;}return true;}});
   add(button(names[slot]+"   /   Choose design",accent,()->{
    dialog=new AlertDialog.Builder(this).setTitle("Choose card").setItems(names,(d,n)->choose(n)).show();
   }),48,14);
   LinearLayout actions=box(0);part(actions,button("↗  Pay",lime,()->form(1)),1);part(actions,button("↙  Request",accent,()->form(2)),1);add(actions,60,22);
   add(button("Show my QR   /   Flip card",panel,()->{if(tag().isEmpty())form(0);else flip();}),50,10);
-  summary();add(label(get("pot").isEmpty()?"Family savings":get("pot"),23,Color.WHITE),-1,24);
+  summary();
+  add(button("Savings   /   "+buckets[bucket()],panel,()->{dialog=new AlertDialog.Builder(this).setTitle("Savings pots").setItems(buckets,(d,i)->{p.edit().putInt("bucket",i).apply();show();}).show();}),48,16);
+  double all=0;for(int i=0;i<buckets.length;i++)all+=num(p.getString(i==0?"saved":"saved"+i,""));
+  add(label("All pots  "+masked(all),14,muted),-1,8);
+  add(label(get("pot").isEmpty()?buckets[bucket()]:get("pot"),23,Color.WHITE),-1,24);
   double a=num(get("saved")),g=num(get("goal"));add(label(masked(a)+"   /   "+(g>0?masked(g):"Set a goal"),18,lime),-1,9);
   ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);bar.setProgressTintList(android.content.res.ColorStateList.valueOf(lime));bar.setProgress(g>0?(int)Math.min(100,a/g*100):0);add(bar,14,9);
+  if(!flag("noXP")){int xp=(tag().isEmpty()?0:10)+(entries().length()>0?10:0)+(num(get("budget"))>0?10:0)+(g>0?10:0)+(g>0&&a>=g?60:0);
+   add(label("★  "+xp+" XP   ·   "+(xp>=100?"Goal champion":"Saver"),16,lime),-1,10);}
   if(g>0&&a>=g)add(label("★ Goal reached",17,lime),-1,10);   add(button("Update savings",panel,()->form(3)),48,9);
   add(label("Local tracker only. Review payments in Cash App.\nIndependent project by Ksyusha (Ксюша)",13,muted),-1,20);
  }
@@ -94,7 +103,7 @@ public class MainActivity extends Activity implements SensorEventListener {
    d.dismiss();try{
    if(mode==1)startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://cash.app/$"+s[0])));
    else if(mode==2){if(tag().isEmpty()){form(0);return;}startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,"Please send "+money(num(s[0]))+" to $"+tag()+" via "+url()+"  "+memo.getText()),"Share request"));}
-   else{SharedPreferences.Editor ed=p.edit();for(int i=0;i<s.length;i++)ed.putString(keys[mode][i],s[i]);ed.apply();show();}
+   else{SharedPreferences.Editor ed=p.edit();for(int i=0;i<s.length;i++)ed.putString(actual(keys[mode][i]),s[i]);ed.apply();show();}
    }catch(ActivityNotFoundException ex){toast("No compatible app installed");}
   });
  }
@@ -105,7 +114,7 @@ public class MainActivity extends Activity implements SensorEventListener {
  boolean flag(String k){return p.getBoolean(k,false);}
  String masked(double d){return flag("hide")?"••••":money(d);}
  void toggle(String k){p.edit().putBoolean(k,!flag(k)).apply();show();}
- void set(String k,String v){p.edit().putString(k,v).apply();}
+ void set(String k,String v){p.edit().putString(actual(k),v).apply();}
  String month(){return new java.text.SimpleDateFormat("yyyy-MM",Locale.US).format(new java.util.Date());}
  org.json.JSONArray entries(){
   try{return new org.json.JSONArray(get("ledger"));}catch(Exception e){return new org.json.JSONArray();}
@@ -130,6 +139,11 @@ public class MainActivity extends Activity implements SensorEventListener {
   add(label("In  "+masked(plus)+"      Out  "+masked(minus),16,Color.WHITE),-1,6);
   double budget=num(get("budget"));if(budget>0){add(label("Budget left   "+masked(budget-minus),15,muted),-1,10);meter(minus/budget);}
   if(page==1)for(int j=0;j<cats.length;j++)if(totals[j]>0){add(label(cats[j]+"  "+masked(totals[j]),14,Color.WHITE),-1,12);meter(totals[j]/minus);}
+  if(budget>0&&minus>=budget)add(label("Monthly budget reached",15,lime),-1,8);
+  if(page==0&&a.length()>0){
+   add(label("Recent activity",17,Color.WHITE),-1,12);
+   for(int i=a.length()-1;i>=Math.max(0,a.length()-3);i--){org.json.JSONObject r=a.optJSONObject(i);add(label(cats[r.optInt("group")]+"   "+masked(r.optLong("cents")/100.0)+"   "+r.optString("note"),14,muted),-1,6);}
+  }
   add(button("＋   Record activity",panel,()->record()),48,10);
  }
  EditText input(LinearLayout l,String hint,String value,boolean numeric){
@@ -178,19 +192,22 @@ public class MainActivity extends Activity implements SensorEventListener {
   add(button("＋  Save contact",panel,()->{LinearLayout l=box(1);EditText e=input(l,"Cashtag","",false);sheet("Save contact",l,()->{String s=e.getText().toString().trim().replaceFirst("^[$]","");
    if(!s.matches("(?=.*[A-Za-z])[A-Za-z0-9]{1,20}")||(","+get("people")+",").toLowerCase(Locale.ROOT).contains(","+s.toLowerCase(Locale.ROOT)+",")){e.setError("Check tag or existing contacts");return;}
    set("people",get("people").isEmpty()?s:get("people")+","+s);dialog.dismiss();show();});}),50,10);
+  EditText search=new EditText(this);search.setHint("Find saved contacts");add(search,52,10);
+  java.util.ArrayList<View> contactViews=new java.util.ArrayList<>();
+  search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int b,int c){}public void afterTextChanged(Editable s){}public void onTextChanged(CharSequence s,int a,int b,int c){for(View v:contactViews)v.setVisibility(v.getTag().toString().toLowerCase(Locale.ROOT).contains(s.toString().toLowerCase(Locale.ROOT).replace("$",""))?View.VISIBLE:View.GONE);}});
   for(String t:get("people").split(","))if(!t.isEmpty()){
-   LinearLayout l=box(0);part(l,button("Pay $"+t,panel,()->{recipient=t;form(1);}),3);part(l,button("Remove",panel,()->{java.util.List<String> all=new java.util.ArrayList<>(java.util.Arrays.asList(get("people").split(",")));all.remove(t);set("people",String.join(",",all));show();}),1.5f);add(l,54,12);}
+   LinearLayout l=box(0);l.setTag(t);contactViews.add(l);part(l,button("Pay $"+t,panel,()->{recipient=t;form(1);}),3);part(l,button("Remove",panel,()->{java.util.List<String> all=new java.util.ArrayList<>(java.util.Arrays.asList(get("people").split(",")));all.remove(t);set("people",String.join(",",all));show();}),1.5f);add(l,54,12);}
  }
  String recipient="";
  java.io.File photo(){return new java.io.File(getFilesDir(),"skin"+slot+".jpg");}
  void studio(){
   add(button("Surprise me",panel,()->{page=0;choose(new java.util.Random().nextInt(20));}),48,12);
   add(label("Card studio   /   "+names[slot],22,Color.WHITE),-1,20);
-  add(button("Profile and budget",panel,()->{LinearLayout l=box(1);EditText name=input(l,"Display name",get("alias"),false),pot=input(l,"Savings goal name",get("pot"),false),budget=input(l,"Monthly budget in USD",get("budget"),true);sheet("Preferences",l,()->{if(budget.length()>0&&!valid(budget))return;set("alias",name.getText().toString());set("pot",pot.getText().toString());set("budget",budget.getText().toString());dialog.dismiss();show();});}),50,12);
+  add(button("Profile and budget",panel,()->{LinearLayout l=box(1);EditText name=input(l,"Display name",get("alias"),false),bio=input(l,"Bio",get("bio"),false),pronouns=input(l,"Pronouns",get("pronouns"),false),pot=input(l,"Savings goal name",get("pot"),false),budget=input(l,"Monthly budget in USD",get("budget"),true);sheet("Preferences",l,()->{if(budget.length()>0&&!valid(budget))return;set("alias",name.getText().toString());set("bio",bio.getText().toString());set("pronouns",pronouns.getText().toString());set("pot",pot.getText().toString());set("budget",budget.getText().toString());dialog.dismiss();show();});}),50,12);
   add(button("Choose card artwork",accent,()->{try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE),41);}catch(Exception e){toast("Image picker unavailable");}}),50,12);
   add(button("Restore original artwork",panel,()->{photo().delete();show();}),48,10);
   add(button("Theme · "+themes[p.getInt("theme",0)],accent,()->{dialog=new AlertDialog.Builder(this).setTitle("Themes").setItems(themes,(d,n)->{p.edit().putInt("theme",n).apply();show();}).show();}),48,10);
-  for(String[] pair:new String[][]{{"gyro","Tilt with device"},{"hide","Hide totals"},{"still","Reduce motion"},{"quiet","Mute haptics"},{"secure","Block screenshots"}}){String k=pair[0];add(button(pair[1]+(flag(k)?"  ✓":""),panel,()->toggle(k)),48,10);}
+  for(String[] pair:new String[][]{{"noXP","Disable achievements"},{"gyro","Tilt with device"},{"hide","Hide totals"},{"still","Reduce motion"},{"quiet","Mute haptics"},{"secure","Block screenshots"}}){String k=pair[0];add(button(pair[1]+(flag(k)?"  ✓":""),panel,()->toggle(k)),48,10);}
   add(button("Device lock"+(flag("lock")?"  ✓":""),panel,()->{if(flag("lock"))toggle("lock");else unlock();}),50,10);
   add(button("Releases and updates",panel,()->startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/y2kbeatzz-dot/Buck-me/releases")))),48,14);
   add(button("Creator and projects",panel,()->{

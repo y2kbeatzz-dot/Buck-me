@@ -10,8 +10,22 @@ import CoreImage.CIFilterBuiltins
 
 struct Wallet: View {
     @AppStorage("tag") var tag = ""
-    @AppStorage("saved") var saved = 0.0
-    @AppStorage("goal") var goal = 0.0
+    @AppStorage("bucket") var bucket = 0
+    @AppStorage("progression") var progression = true
+    @AppStorage("bio") var bio = ""
+    @AppStorage("pronouns") var pronouns = ""
+    @AppStorage("badge") var badge = "✦"
+    @State var contactSearch = ""
+    @State var goalVersion = 0
+    let buckets = ["Family savings","Vacation","Emergency fund","Gaming setup","Christmas","Car"]
+    func key(_ field:String)->String { bucket == 0 ? field : field + String(bucket) }
+    var saved:Double { UserDefaults.standard.double(forKey:key("saved")) }
+    var goal:Double { UserDefaults.standard.double(forKey:key("goal")) }
+    var pot:String {UserDefaults.standard.string(forKey:key("pot")) ?? buckets[bucket]}
+    var potBinding:Binding<String> {Binding(get:{pot},set:{UserDefaults.standard.set($0,forKey:key("pot"));goalVersion += 1})}
+    var savedTotal:Double { (0...5).reduce(0.0){$0 + UserDefaults.standard.double(forKey:$1 == 0 ? "saved" : "saved"+String($1))} }
+    var xp:Int { (tag.isEmpty ? 0:10) + (limit > 0 ? 10:0) + (rows.isEmpty ? 0:10) + (goal > 0 ? 10:0) + (goal > 0 && saved >= goal ? 60:0) }
+
     @AppStorage("slot") var slot = 0
     @State var flipped = false
     @State var offset = CGSize.zero
@@ -85,7 +99,7 @@ struct Wallet: View {
     @AppStorage("motion") var motion = true
     @AppStorage("theme") var theme = 0
     @AppStorage("alias") var alias = ""
-    @AppStorage("pot") var pot = "Family savings"
+
     @AppStorage("budget") var budget = ""
     @AppStorage("people") var people = ""
     @AppStorage("records") var records = Data()
@@ -155,7 +169,8 @@ struct Wallet: View {
         ScrollView {
             VStack(alignment:.leading,spacing:16){
                 HStack { Text("Buck Me").font(.largeTitle.weight(.black).italic()).onTapGesture{taps += 1;if taps == 7 {slot = 19;taps = 0;flipped = false}};Spacer();Button("Edit card"){start(0)}.tint(lime) }
-                Text([alias,tag.isEmpty ? "Set up your $Cashtag" : "$"+tag].filter{!$0.isEmpty}.joined(separator:"   ·   ")).foregroundStyle(.secondary)
+                Text([badge,alias,pronouns,tag.isEmpty ? "Set up your $Cashtag" : "$"+tag].filter{!$0.isEmpty}.joined(separator:"   ·   ")).foregroundStyle(.secondary)
+                if !bio.isEmpty {Text(bio).font(.caption).lineLimit(3)}
                 card.id(revision).modifier(Drift(active:gyro && motion && !flipped && !inspect))
                     .contextMenu {
                         Button("Inspect card"){inspect = true}
@@ -181,8 +196,17 @@ struct Wallet: View {
                 Text("Net of your manual entries").font(.caption)
                 HStack{Text("In  "+masked(total(month)+spending));Spacer();Text("Out  "+masked(spending))}
                 if limit > 0 { ProgressView(value:min(1,spending/limit)).tint(lime);Text("Budget left  "+masked(limit-spending)) }
+                if !rows.isEmpty {
+                    Text("Recent activity").font(.headline)
+                    ForEach(rows.prefix(3)){r in
+                        HStack { Text(r.title.isEmpty ? r.group : r.title).lineLimit(1);Spacer();Text(masked(Double(r.cents)/100)) }
+                    }
+                }
                 action("Record activity",panel){tab = 1}
-                Text(pot.isEmpty ? "Savings" : pot).font(.title2.bold())
+                Picker("Savings pot",selection:$bucket){ForEach(buckets.indices,id: \.self){i in Text(buckets[i]).tag(i)}}.pickerStyle(.menu)
+                Text(pot.isEmpty ? "Savings" : pot).font(.title2.bold()).id(goalVersion)
+                Text("All pots  "+masked(savedTotal)).font(.caption)
+                if progression {Text("★  "+String(xp)+" XP · "+(xp >= 100 ? "Goal champion" : "Saver")).foregroundStyle(lime)}
                 Text(masked(saved)+"  /  "+(goal > 0 ? masked(goal) : "Set a goal")).bold().foregroundStyle(lime)
                 ProgressView(value:goal > 0 ? min(1,saved/goal) : 0).tint(lime)
                 if goal > 0 && saved >= goal {Label("Goal reached",systemImage:"star.fill").foregroundStyle(lime)}
@@ -214,6 +238,7 @@ struct Wallet: View {
                     if !feedback.isEmpty {Text(feedback)}
                 }
                 Section("Expenses this month"){
+                    if !hide && limit > 0 && spending >= limit { Text("Monthly budget reached").foregroundStyle(.orange) }
                     if spending == 0 {Text("No expenses recorded")}
                     ForEach(categories,id:\.self){c in
                         let n = -total(month.filter{$0.group == c && $0.cents < 0})
@@ -258,7 +283,8 @@ struct Wallet: View {
                     people = (contacts+[t]).joined(separator:",");person = "";feedback = ""
                 }
                 if !feedback.isEmpty {Text(feedback)}
-                ForEach(contacts,id:\.self){t in Button("Pay $"+t){start(1);first = t}.swipeActions{Button("Remove",role:.destructive){people = contacts.filter{$0 != t}.joined(separator:",")}}}
+                TextField("Find a saved contact",text:$contactSearch)
+                ForEach(contacts.filter{contactSearch.isEmpty || $0.localizedCaseInsensitiveContains(contactSearch.replacingOccurrences(of:"$",with:""))},id:\.self){t in Button("Pay $"+t){start(1);first = t}.swipeActions{Button("Remove",role:.destructive){people = contacts.filter{$0 != t}.joined(separator:",")}}}
             }
             if !tag.isEmpty {ShareLink(item:"https://cash.app/$"+tag){Text("Share my payment link")}}
         }.navigationTitle("People")}
@@ -267,7 +293,11 @@ struct Wallet: View {
         NavigationStack {Form{
             Section("Profile"){
                 TextField("Display name",text:$alias)
-                TextField("Savings goal name",text:$pot)
+                TextField("Savings goal name",text:potBinding)
+                TextField("Pronouns",text:$pronouns)
+                TextField("Bio",text:$bio)
+                Picker("Emblem",selection:$badge){ForEach(["✦","♛","♡","★","☾","⚡"],id:\.self){Text($0)}}
+                Toggle("Savings achievements",isOn:$progression)
                 TextField("Monthly budget (USD)",text:$budget).keyboardType(.decimalPad)
                 if !budget.isEmpty && limit == 0 {Text("Use a positive amount to enable budgeting")}
             }
@@ -361,7 +391,9 @@ struct Wallet: View {
                 error = "";request = "Please send \(cash(n)) to $\(tag) via https://cash.app/$\(tag)"+(message.isEmpty ? "" : " • "+String(message.prefix(120)));return
             }
             guard let g = amount(second) else {error = "Check goal";return}
-            saved = n;goal = g
+            UserDefaults.standard.set(n,forKey:key("saved"))
+            UserDefaults.standard.set(g,forKey:key("goal"))
+            goalVersion += 1
         }
         edit = false
     }

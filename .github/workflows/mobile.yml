@@ -57,7 +57,7 @@ jobs:
           unzip -tq BuckMe-2.0.0.apk
           unzip -tq BuckMe-2.0.0-unsigned.ipa
           sha256sum BuckMe-* > SHA256SUMS.txt
-          gh release create v2.0.0 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Buck Me v2.0.0" --notes "Native Android and iPhone builds with custom card artwork, local activity and budgeting, device lock, savings and Cash App links.
+          gh release create v2.0.0 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Buck Me v2.0.0" --notes "Native Android and iPhone builds with a new launcher icon, 20 card designs, 16 accent palettes, custom photos, tilt and flip, editable activity, spending charts, budgets, six savings pots, saved contacts, optional device lock and Cash App links.
 
           Android APK is test-signed. A previous install signed with another key may need removal, which erases local data. iPhone IPA requires signing before installation. These builds have not been tested on physical devices.
 

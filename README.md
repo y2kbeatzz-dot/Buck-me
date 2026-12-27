@@ -1,4 +1,10 @@
 # Buck Me
+ 
+![Buck Me launcher icon](docs/icon.jpg)
+
+[Download the current release](https://github.com/y2kbeatzz-dot/Buck-me/releases/latest)
+
+![Twenty card backgrounds, without runtime text](docs/cards.jpg)
 
 Independent native mobile companion by Ksyusha (Ксюша). Original artwork and interface. Unaffiliated with Rockstar Games or Cash App.
 
@@ -18,3 +24,9 @@ See [build instructions](BUILD.md). The APK is test-signed with a fresh local ke
 ## Scope
 
 This version does not include bank linking or card issuance, cloud accounts, shared sync, device transfers, receipt OCR, bank receipts, scheduled notifications, widgets, watch apps or community services. No card PIN or full card number is needed.
+
+Six local savings pots support named goals. Each tracks its own progress. The optional achievement score rewards profile setup, record keeping, budgeting and savings milestones. No money is transferred by these actions.
+
+### Platform notes
+
+Android uses system device credentials for optional app lock and supports screenshot blocking. iOS uses LocalAuthentication. Device tilt requires compatible sensors. Designs are rendered from layered images with perspective effects, not full 3D meshes. Theme presets adjust accent colors. Some collections share a layout in different colors. The preview above shows the artwork, not screenshots of the running app.
