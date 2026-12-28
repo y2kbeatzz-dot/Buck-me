@@ -147,7 +147,15 @@ try {
     .getByRole("textbox", { name: "Amount in virtual bucks" })
     .fill("500");
   const thumb = button("Confirm vault lock");
-  await thumb.scrollIntoViewIfNeeded();
+  await thumb.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  await page.waitForTimeout(500); // Let the animated tab and scroll settle before pointer input.
+  await page.waitForFunction(() => {
+    const el = document.querySelector(".swipe-thumb");
+    if (!el || el.disabled) return false;
+    const r = el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+  });
+  await page.screenshot({ path: "test-results/swipe-ready.png" });
   const handle = await thumb.boundingBox();
   const track = await page.locator(".swipe").boundingBox();
   await page.mouse.move(
@@ -155,6 +163,7 @@ try {
     handle.y + handle.height / 2,
   );
   await page.mouse.down();
+  await page.getByText("Release at the end", { exact: true }).waitFor({ timeout: 3000 });
   await page.mouse.move(
     track.x + track.width - 13,
     handle.y + handle.height / 2,

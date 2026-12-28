@@ -5,6 +5,9 @@ B="${BUILD_TOOLS:-$ANDROID_HOME/build-tools/35.0.0}"
 A="${ANDROID_JAR:-$ANDROID_HOME/platforms/android-35/android.jar}"
 mkdir -p out/{classes,dex,gen}
 mkdir -p out/{assets,lib}
+test -s ../NativeWeb/WorldWallet/index.html || { echo "Build embedded wallet: cd web-wallet && npm ci && npm run native"; exit 1; }
+mkdir -p out/assets/world-wallet
+cp ../NativeWeb/WorldWallet/index.html out/assets/world-wallet/index.html
 [ -f out/tess.aar ] || curl -fsSL --retry 3 https://repo.maven.apache.org/maven2/com/rmtheis/tess-two/9.1.0/tess-two-9.1.0.aar -o out/tess.aar || curl -fsSL --retry 5 https://repo1.maven.org/maven2/com/rmtheis/tess-two/9.1.0/tess-two-9.1.0.aar -o out/tess.aar
 [ -f out/assets/eng.traineddata ] || curl -fsSL --retry 3 https://raw.githubusercontent.com/tesseract-ocr/tessdata/3.04.00/eng.traineddata -o out/assets/eng.traineddata || curl -fsSL --retry 5 https://cdn.jsdelivr.net/gh/tesseract-ocr/tessdata@3.04.00/eng.traineddata -o out/assets/eng.traineddata
 echo '99f307367539699e3fddd09e0f27f24af14655c545b7b8ccea29277266c10ad8  out/tess.aar' | sha256sum -c

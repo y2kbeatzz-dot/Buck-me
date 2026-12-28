@@ -60,27 +60,27 @@ struct WorldLive: Widget {
         ActivityConfiguration(for: WorldActivity.self) { context in
             VStack(alignment: .leading, spacing: 7) {
                 HStack {
-                    Label("Buck World", systemImage: "sparkles").font(.headline.bold())
+                    Label(context.attributes.title, systemImage: "sparkles").font(.headline.bold())
                     Spacer()
                     Text("FICTIONAL GAME").font(.caption2.bold()).foregroundStyle(.mint)
                 }
                 Text(context.state.event).font(.subheadline)
                 HStack {
-                    Text("Level \(context.state.level)").font(.caption.bold())
+                    Text(context.attributes.title == "Seabright Wallet" ? "Tier \(context.state.level)" : "Level \(context.state.level)").font(.caption.bold())
                     ProgressView(value: Double(context.state.progress), total: 100).tint(.mint)
                 }
             }
             .padding()
             .activityBackgroundTint(Color(red: 0.06, green: 0.12, blue: 0.10))
             .activitySystemActionForegroundColor(.mint)
-            .widgetURL(URL(string: "buckme://world"))
+            .widgetURL(URL(string: context.attributes.title == "Seabright Wallet" ? "buckme://seabright" : "buckme://world"))
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Label("Buck World", systemImage: "sparkles").font(.caption.bold()).foregroundStyle(.mint)
+                    Label(context.attributes.title, systemImage: "sparkles").font(.caption.bold()).foregroundStyle(.mint)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    Text("LV \(context.state.level)").font(.caption.bold())
+                    Text(context.attributes.title == "Seabright Wallet" ? "T \(context.state.level)" : "LV \(context.state.level)").font(.caption.bold())
                 }
                 DynamicIslandExpandedRegion(.center) {
                     Text("Fictional game").font(.caption2).foregroundStyle(.secondary)
@@ -94,11 +94,11 @@ struct WorldLive: Widget {
             } compactLeading: {
                 Image(systemName: "sparkles").foregroundStyle(.mint)
             } compactTrailing: {
-                Text("LV \(context.state.level)").font(.caption2.bold()).foregroundStyle(.mint)
+                Text(context.attributes.title == "Seabright Wallet" ? "T \(context.state.level)" : "LV \(context.state.level)").font(.caption2.bold()).foregroundStyle(.mint)
             } minimal: {
                 Image(systemName: "sparkles").foregroundStyle(.mint)
             }
-            .widgetURL(URL(string: "buckme://world"))
+            .widgetURL(URL(string: context.attributes.title == "Seabright Wallet" ? "buckme://seabright" : "buckme://world"))
             .keylineTint(.mint)
         }
     }

@@ -17,3 +17,7 @@ Generated/
 *.mobileprovision
 .env
 .env.*
+
+NativeWeb/
+
+web-wallet/node_modules

@@ -68,6 +68,7 @@ public class MainActivity extends Activity implements SensorEventListener {
     case 2:float dx=e.getX()-x,dy=e.getY()-y;if(Math.abs(dx)+Math.abs(dy)>dp(7)){drag=true;v.removeCallbacks(hold);}
      if(Math.abs(dx)>dp(9)&&Math.abs(dx)>Math.abs(dy))v.getParent().requestDisallowInterceptTouchEvent(true);if(!motionAllowed())break;v.setRotationY(Math.max(-19,Math.min(19,dx/dp(5))));v.setRotationX(Math.max(-15,Math.min(15,-dy/dp(5))));break;
     case 1:case 3:touching=false;v.removeCallbacks(hold);if(held){v.setRotationY(0);v.setRotationX(0);return true;}if(e.getActionMasked()==1&&Math.abs(e.getX()-x)>dp(80)){choose((slot+(e.getX()<x?1:19))%20);return true;}if(motionAllowed())v.animate().rotationX(0).rotationY(0).setDuration(170).start();else {v.setRotationX(0);v.setRotationY(0);}if(!drag&&e.getActionMasked()==1)v.performClick();break;}return true;}});
+  add(button("✦  Play Seabright Wallet · fictional game",accent,()->{dialog=WorldWallet.open(this);}),52,11);
   savingsTile();
   TextView perks=button("✦    Perks                                  ›",Color.WHITE,()->{
    dialog=new AlertDialog.Builder(this).setTitle("Perks").setMessage("Personalize your card in Studio. Earn optional XP for setting goals, tracking your budget and saving.").setPositiveButton("Studio",(d,w)->{page=3;show();}).setNegativeButton("Close",null).show();
@@ -97,8 +98,10 @@ public class MainActivity extends Activity implements SensorEventListener {
  }
  void savingsTile(){
   LinearLayout tile=box(1);GradientDrawable frame=shape(Color.WHITE,20);frame.setStroke(dp(2),panel);tile.setBackground(frame);tile.setPadding(dp(10),dp(10),dp(10),dp(10));
-  ImageView pig=new ImageView(this);pig.setImageResource(R.drawable.piggy);pig.setBackground(shape(0xfff4edff,14));tile.addView(pig,-1,dp(120));
   double saved=num(get("saved")),goal=num(get("goal"));
+  int stage=flag("hide")||goal<=0?0:(int)Math.max(0,Math.min(3,Math.min(1,saved/goal)*3));
+  ImageView pig=new ImageView(this);pig.setImageResource(new int[]{R.drawable.pip0,R.drawable.pip1,R.drawable.pip2,R.drawable.pip3}[stage]);pig.setScaleType(ImageView.ScaleType.FIT_CENTER);pig.setBackground(shape(0xffeee8fb,14));tile.addView(pig,-1,dp(136));
+  if(motionAllowed()){pig.setTranslationY(dp(5));pig.animate().translationY(0).setDuration(420).start();}
   TextView value=label(masked(saved),25,accent);value.setGravity(17);tile.addView(value,-1,-2);
   ProgressBar meter=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);meter.setProgressTintList(android.content.res.ColorStateList.valueOf(accent));meter.setProgress(goal>0?(int)Math.min(100,saved/goal*100):0);meter.setPadding(dp(45),0,dp(45),0);tile.addView(meter,-1,dp(14));
   TextView hint=label(goal==0?"Set your first goal":saved>=goal?"Goal reached!":masked(goal-saved)+" to next goal",14,panel);hint.setGravity(17);tile.addView(hint,-1,dp(34));

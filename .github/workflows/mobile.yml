@@ -44,6 +44,8 @@ jobs:
           node-version: '22'
       - name: Generate artwork
         run: npm install --no-save @napi-rs/canvas@1.2.1 && node art.cjs
+      - name: Package offline native wallet
+        run: npm ci --prefix web-wallet && npm run --prefix web-wallet native
       - name: Verify original reaction artwork
         run: node tests/check-art.cjs
       - name: Test payment handoff rules
@@ -58,6 +60,7 @@ jobs:
           xcodebuild -project BuckMe.xcodeproj -scheme BuckMe -sdk iphoneos -configuration Release -derivedDataPath build CODE_SIGNING_ALLOWED=NO build 2>&1 | tee ios-build.log
           mkdir Payload
           cp -R build/Build/Products/Release-iphoneos/BuckMe.app Payload/
+          test -s Payload/BuckMe.app/WorldWallet/index.html
           version="$(plutil -extract CFBundleShortVersionString raw Payload/BuckMe.app/Info.plist)"
           test -n "$version"
           test "$(plutil -extract CFBundleShortVersionString raw Payload/BuckMe.app/PlugIns/BuckWidgets.appex/Info.plist)" = "$version"
@@ -109,6 +112,8 @@ jobs:
           distribution: temurin
           java-version: '17'
       - run: npm install --no-save @napi-rs/canvas@1.2.1 && node art.cjs
+      - name: Package offline native wallet
+        run: npm ci --prefix web-wallet && npm run --prefix web-wallet native
       - name: Verify original reaction artwork
         run: node tests/check-art.cjs
       - name: Test payment handoff rules
@@ -132,6 +137,8 @@ jobs:
           test -n "$version"
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then test "$GITHUB_REF_NAME" = "v$version"; fi
           unzip -tq Android/out/BuckMe.apk
+          unzip -p Android/out/BuckMe.apk assets/world-wallet/index.html > /tmp/buck-world-wallet.html
+          grep -q "Content-Security-Policy" /tmp/buck-world-wallet.html
       - uses: actions/upload-artifact@v6
         with:
           name: BuckMe-Android

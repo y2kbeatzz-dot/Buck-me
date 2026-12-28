@@ -34,6 +34,7 @@ struct Wallet: View {
     var slot: Int { get { max(0, min(19, storedSlot)) } nonmutating set { storedSlot = max(0, min(19, newValue)) } }
     @AppStorage("reactionMature") private var reactionMature = false
     @State private var worldOpen = false
+    @State private var walletGameOpen = false
     @State var flipped = false
     @State var offset = CGSize.zero
     @State var mode = 0
@@ -223,7 +224,7 @@ struct Wallet: View {
         VStack(spacing:7){
             Button{start(3)} label:{
                 VStack(spacing:7){
-                    BMMascot().frame(maxWidth:.infinity).frame(height:166).background(Color(red:0.97,green:0.92,blue:0.96),in:RoundedRectangle(cornerRadius:14))
+                    BMMascot(stage: hide || goal <= 0 || !goal.isFinite || !saved.isFinite ? 0 : min(3, Int(max(0,min(1,saved/goal))*3)), animated: motionAllowed).frame(maxWidth:.infinity).frame(height:166).background(Color(red:0.97,green:0.92,blue:0.96),in:RoundedRectangle(cornerRadius:14))
                     Text(masked(saved)).font(.title.bold()).foregroundStyle(violet)
                     ProgressView(value:goal > 0 ? min(1,saved/goal) : 0).tint(violet).padding(.horizontal,40)
                     Text(goal <= 0 ? "Set your first goal" : "Goal "+masked(goal)).font(.subheadline)
@@ -257,6 +258,7 @@ struct Wallet: View {
                     .fullScreenCover(isPresented:$inspect){
                         VStack{HStack{Text(names[slot]).bold();Spacer();Button("Close"){inspect = false}};Spacer();card;Spacer()}.padding()
                     }
+                Button { walletGameOpen = true } label: { HStack { Image(systemName: "sparkles").font(.title2); VStack(alignment:.leading) { Text("Play Seabright Wallet").font(.headline.bold()); Text("Fictional accounts · savings tiers · city cashpoints").font(.caption) }; Spacer(); Image(systemName:"chevron.right") }.foregroundStyle(violet).padding(13).frame(maxWidth:.infinity).background(.white,in:RoundedRectangle(cornerRadius:16)) }.buttonStyle(.plain)
                 savingsTile
                 DisclosureGroup("✦    Perks",isExpanded:$perks){
                     Text(progression ? "★  "+String(xp)+" XP · "+(xp >= 100 ? "Goal champion" : "Saver") : "Progression is off")
@@ -499,6 +501,7 @@ struct Wallet: View {
                     friends.tabItem{Label("People",systemImage:"person.2.fill")}.tag(2)
                     settings.tabItem{Label("Studio",systemImage:"paintbrush.fill")}.tag(3)
                 }.onChange(of:tab){_ in feedback = ""}.sheet(isPresented:$edit){form}
+                .sheet(isPresented:$walletGameOpen) { WorldWalletScreen() }
                 .sheet(isPresented:$worldOpen) {
                     NavigationStack {
                         BuckWorld().toolbar { ToolbarItem(placement:.cancellationAction) { Button("Close"){ worldOpen = false } } }
@@ -507,11 +510,12 @@ struct Wallet: View {
             }
         }.onAppear{if !ready {loadRecords()}}.onOpenURL{url in
             if url.scheme == "buckme" {
-                if url.host == "world", ready && !storageIssue && (!lock || unlocked) { tab = 0; worldOpen = true }
+                if url.host == "seabright", ready && !storageIssue && (!lock || unlocked) { tab = 0; walletGameOpen = true }
+                else if url.host == "world", ready && !storageIssue && (!lock || unlocked) { tab = 0; worldOpen = true }
                 else { tab = ["cards":0,"activity":1,"people":2][url.host ?? ""] ?? 0 }
             }
         }.overlay { if lock && phase != .active { Color.black.ignoresSafeArea() } }.preferredColorScheme(tab == 0 ? .light : .dark).tint(tab == 0 ? violet : lime).onChange(of:hide){h in if h {if #available(iOS 16.1,*) {Task{try? await LiveGoal.update(bucket,0,0,start:true);liveMessage = ""}}}}.onChange(of:phase){s in
-            if s == .background {auth?.invalidate();auth = nil;unlocked = false;edit = false;inspect = false;worldOpen = false;if lock {tab = 0}}
+            if s == .background {auth?.invalidate();auth = nil;unlocked = false;edit = false;inspect = false;worldOpen = false;walletGameOpen = false;if lock {tab = 0}}
         }
     }
     var form:some View {
@@ -711,14 +715,18 @@ private struct BMFace: View {
 }
 
 private struct BMMascot: View {
+    let stage: Int
+    let animated: Bool
+    @State private var raised = false
     var body: some View {
-        ZStack {
-            Ellipse().fill(.purple.opacity(0.15)).frame(width:88,height:9).offset(y:44)
-            Text("b").font(.system(size:118,weight:.black,design:.rounded)).foregroundStyle(Color(red:0.82,green:0.67,blue:0.99)).shadow(color:.indigo,radius:0,x:-6,y:1).offset(y:-6)
-            Circle().fill(Color(red:0.82,green:0.67,blue:0.99)).frame(width:49,height:49).offset(x:8,y:13)
-            Image(systemName:"face.smiling").font(.system(size:38)).foregroundStyle(.indigo).offset(x:8,y:13)
-            Image(systemName:"dollarsign.circle.fill").foregroundStyle(.orange).offset(x:34,y:39)
-        }.accessibilityHidden(true)
+        Image("bm_pip" + String(min(3,max(0,stage))))
+            .resizable().scaledToFit().padding(7)
+            .offset(y: raised ? -5 : 0)
+            .onAppear {
+                if animated { withAnimation(.easeInOut(duration: 0.6).repeatCount(4, autoreverses: true)) { raised = true } }
+            }
+            .onChange(of: animated) { enabled in if !enabled { raised = false } }
+            .accessibilityHidden(true)
     }
 }
 

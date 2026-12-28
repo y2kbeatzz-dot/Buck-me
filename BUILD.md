@@ -5,3 +5,5 @@ Android requires a JDK 17+, zip, curl, ANDROID_HOME, platform 35 and Build Tools
 On a Mac with Xcode and XcodeGen run `xcodegen generate` then open BuckMe.xcodeproj. Set your signing team before installing on iPhone. The CI IPA is unsigned and requires signing. See the Actions tab for build results.
 
 Build Wear OS with bash Wear/build.sh after Android. Android/build.sh verifies the pinned English OCR model and tess-two archive. For watchOS run xcodegen generate from Watch and select the BuckWatch scheme. Sign the iOS app and its embedded BuckWidgets extension with compatible identifiers to retain widgets and Live Activities.
+
+Before either phone build, generate the offline Seabright Wallet resource with `npm ci --prefix web-wallet && npm run --prefix web-wallet native`. It must exist at `NativeWeb/WorldWallet/index.html` before XcodeGen or Android packaging. For browser checks, run `cd web-wallet && npm ci && npm test && npm run native && npx playwright install chromium && node tests/browser-smoke.mjs && node tests/native-smoke.mjs`.

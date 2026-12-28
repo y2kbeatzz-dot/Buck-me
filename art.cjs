@@ -78,8 +78,10 @@ fs.writeFileSync('iPhone/Assets.xcassets/Contents.json',JSON.stringify({info}))
  fs.writeFileSync(out+'piggy.png',canvas.toBuffer('image/png'))
 }
 
+// Original wallet mascot artwork also powers the native tracker savings display.
+for(let i=0;i<4;i++) fs.copyFileSync("web-wallet/src/assets/pip"+i+".png",out+"pip"+i+".png");
  // Package artwork explicitly for the iPhone asset compiler.
- for (const key of ['piggy', ...Array.from({length:20}, (_,n)=>'coast'+n)]) {
+ for (const key of ['piggy', 'pip0', 'pip1', 'pip2', 'pip3', ...Array.from({length:20}, (_,n)=>'coast'+n)]) {
    const dir = 'iPhone/Assets.xcassets/bm_'+key+'.imageset/'
    fs.mkdirSync(dir,{recursive:true})
    fs.copyFileSync(out+key+'.png',dir+key+'.png')
