@@ -1,0 +1,90 @@
+name: Publish verified v3 alpha snapshot (one-time)
+on:
+  push:
+    branches:
+      - 'release-prep/v3.0.0-alpha.2'
+    paths:
+      - '.github/workflows/publish-v3-alpha2.yml'
+permissions: {}
+concurrency:
+  group: buckme-v3-alpha2-publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'y2kbeatzz-dot/Buck-me' && github.ref == 'refs/heads/release-prep/v3.0.0-alpha.2'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_ID: '52195207649'
+      SOURCE_SHA: '25dc6394e83db1e90c050783ad76b795547a3906'
+      TAG: 'v3.0.0-alpha.2'
+    steps:
+      - name: Require exact successful source run and both platform jobs
+        shell: bash
+        run: |
+          set -euo pipefail
+          run_json="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID")"
+          jq -e --arg sha "$SOURCE_SHA" '.head_sha == $sha and .head_branch == "v3/buck-world-reactions" and .status == "completed" and .conclusion == "success"' <<< "$run_json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs?per_page=100" | jq -e '[.jobs[] | select(.name == "ios" or .name == "android")] | length == 2 and all(.[]; .conclusion == "success")'
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Refusing to replace an existing release"; exit 1
+          fi
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            echo "Refusing to reuse an existing tag"; exit 1
+          fi
+      - name: Retrieve and verify exact CI packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p packages
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name BuckMe-Android --dir android
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name BuckMe-iPhone-unsigned --dir ios
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name BuckWear --dir wear
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name BuckWatch --dir watch
+          mv android/BuckMe.apk packages/BuckMe-Android-test.apk
+          mv ios/BuckMe-unsigned.ipa packages/BuckMe-iPhone-unsigned.ipa
+          mv wear/BuckMe-Wear.apk packages/BuckWear-test.apk
+          mv watch/BuckWatch-unsigned.zip packages/BuckWatch-unsigned.zip
+          cd packages
+          for file in BuckMe-Android-test.apk BuckMe-iPhone-unsigned.ipa BuckWear-test.apk BuckWatch-unsigned.zip; do
+            test -s "$file"
+            unzip -tq "$file"
+          done
+          sha256sum BuckMe-Android-test.apk BuckMe-iPhone-unsigned.ipa BuckWear-test.apk BuckWatch-unsigned.zip > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+      - name: Create prerelease draft with all verified assets, then publish
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > RELEASE_NOTES.md <<'NOTES'
+          # Buck Me v3.0.0-alpha.2 — Buck World & Reactions
+
+          **Development prerelease:** this is a CI-validated snapshot, not the stable v3.0.0 release. The four packages are taken directly from [successful build #27](https://github.com/y2kbeatzz-dot/Buck-me/actions/runs/52195207649) of source commit `25dc6394e83db1e90c050783ad76b795547a3906` ([PR #6](https://github.com/y2kbeatzz-dot/Buck-me/pull/6)). Main and stable v2.2.0 remain unchanged.
+
+          ## What's new
+          - Buck World: explore four original Seabright City districts, complete daily jobs, earn fictional VB and XP, unlock cosmetic outfits and badges, and choose personality modes.
+          - 14 original sticker designs and 7 system emoji reactions, with search, favorites, recent reactions, optional mature reaction, sharing and request-note emoji picker.
+          - Bounded animated reward bursts, skippable iPhone intro and Android logo animation, with motion and power preferences.
+          - Defensive fixes to saved preferences, Cashtag validation and manual ledger migration.
+          - Updated project documentation and website preview source.
+
+          ## Packages
+          - BuckMe-Android-test.apk — test-signed Android app.
+          - BuckMe-iPhone-unsigned.ipa — unsigned IPA; requires authorized signing and sideloading.
+          - BuckWear-test.apk — experimental test-signed Wear OS companion.
+          - BuckWatch-unsigned.zip — experimental unsigned watchOS build; requires signing.
+          - SHA256SUMS.txt — checksums for all four packages.
+
+          Java/Swift rule tests, artwork checks and native platform builds passed in CI. The device installation, signing, migration and visual/accessibility review are still pending. Internally the apps retain version 2.2.0 and existing identifiers. A test-signed APK may conflict with an existing install; back up your local data before uninstalling. The game credits have no cash value and cannot be transferred or redeemed. Real payments remain external provider handoffs, not direct transfers or verified receipts.
+
+          Created by Ksyusha (Ксюша). GitHub collaborator: DJClassicShadow. AI development assistance: ChatGPT by OpenAI.
+          NOTES
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" --draft --prerelease --latest=false --title "Buck Me v3.0.0-alpha.2 — Development Preview" --notes-file RELEASE_NOTES.md packages/BuckMe-Android-test.apk packages/BuckMe-iPhone-unsigned.ipa packages/BuckWear-test.apk packages/BuckWatch-unsigned.zip packages/SHA256SUMS.txt
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,targetCommitish,assets | jq -e --arg sha "$SOURCE_SHA" '.isDraft and .isPrerelease and .targetCommitish == $sha and ([.assets[].name] | sort) == (["BuckMe-Android-test.apk","BuckMe-iPhone-unsigned.ipa","BuckWear-test.apk","BuckWatch-unsigned.zip","SHA256SUMS.txt"] | sort)'
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease --latest=false
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,assets,url | jq -e '(.isDraft | not) and .isPrerelease and (.assets | length == 5)'
+          gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" | jq -e --arg sha "$SOURCE_SHA" '.object.type == "commit" and .object.sha == $sha'
