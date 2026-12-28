@@ -16,7 +16,7 @@ jobs:
           xcodebuild -project BuckMe.xcodeproj -scheme BuckMe -sdk iphoneos -configuration Release -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
           mkdir Payload
           cp -R build/Build/Products/Release-iphoneos/BuckMe.app Payload/
-          test "$(plutil -extract CFBundleShortVersionString raw Payload/BuckMe.app/Info.plist)" = 2.2.0
+          test "$(plutil -extract CFBundleShortVersionString raw Payload/BuckMe.app/Info.plist)" = 2.3.0
           zip -qr BuckMe-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
         with:
@@ -42,7 +42,7 @@ jobs:
       - run: |
           bash Android/build.sh
           bash Wear/build.sh
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging Android/out/BuckMe.apk | grep "versionName='2.2.0'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging Android/out/BuckMe.apk | grep "versionName='2.3.0'"
       - uses: actions/upload-artifact@v4
         with:
           name: BuckMe-Android
@@ -53,7 +53,7 @@ jobs:
           path: Wear/out/BuckMe-Wear.apk
 
   release:
-    if: github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Publish Buck Me v2.2.0'
+    if: github.ref == 'refs/heads/feature/savings-parity' && github.event.head_commit.message == 'Publish Buck Me v2.3.0'
     needs: [ios, android]
     runs-on: ubuntu-latest
     permissions:
@@ -68,14 +68,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd packages
-          mv BuckMe.apk BuckMe-2.2.0.apk
-          mv BuckMe-unsigned.ipa BuckMe-2.2.0-unsigned.ipa
-          unzip -tq BuckMe-2.2.0.apk
-          unzip -tq BuckMe-2.2.0-unsigned.ipa
-          sha256sum BuckMe-* BuckWatch-unsigned.zip > SHA256SUMS.txt
-          gh release create v2.2.0 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Buck Me v2.2.0" --notes "New Buck Me icon, purple iPhone launch screen, redesigned iPhone checking and savings cards, packaged previews and signed QR pass import. Payments finish in Cash App. Standalone watch builds are experimental. BuckWatch is an unsigned developer app bundle, not an iPhone install. Only the real payment card in the system wallet can make contactless purchases.
-
-          Android APK is test-signed. A previous install signed with another key may need removal, which erases local data. iPhone IPA requires signing before installation. These builds have not been tested on physical devices.
-
-          Independent project by Ksyusha (Ксюша). No card issuance, banking connection or live balance sync. Verify recipient and amount in Cash App." BuckMe-2.2.0.apk BuckMe-2.2.0-unsigned.ipa BuckMe-Wear.apk BuckWatch-unsigned.zip SHA256SUMS.txt
-
+          mv BuckMe.apk BuckMe-2.3.0.apk
+          mv BuckMe-unsigned.ipa BuckMe-2.3.0-unsigned.ipa
+          for package in BuckMe-2.3.0.apk BuckMe-2.3.0-unsigned.ipa BuckMe-Wear.apk BuckWatch-unsigned.zip; do
+            test -s "$package"
+            unzip -tq "$package"
+          done
+          sha256sum BuckMe-2.3.0.apk BuckMe-2.3.0-unsigned.ipa BuckMe-Wear.apk BuckWatch-unsigned.zip > SHA256SUMS.txt
+          cat > RELEASE.md <<'NOTES'
+          Cross-platform savings update: reactive savings companion, automatically advancing milestones, and customizable portraits on iPhone and Android. Apple Watch and Wear OS include local savings progression and mascot reactions; watch features differ by platform and do not sync with the phone.
+          
+          All four packages must pass CI compilation before publication. Physical-device testing is not confirmed. The iPhone IPA and Apple Watch bundle are unsigned developer builds requiring signing; Android and Wear OS are development APKs. Existing installations signed with a different key may require removal, which can erase local data.
+          
+          Independent project by Ksyusha (Ксюша). No live bank balance sync or direct payment processing.
+          NOTES
+          gh release create v2.3.0 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Buck Me v2.3.0 — Savings & Reactions" --latest --notes-file RELEASE.md BuckMe-2.3.0.apk BuckMe-2.3.0-unsigned.ipa BuckMe-Wear.apk BuckWatch-unsigned.zip SHA256SUMS.txt

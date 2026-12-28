@@ -26,7 +26,7 @@ public class MainActivity extends Activity implements SensorEventListener {
  int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
  String[] buckets={"Family savings","Vacation","Emergency fund","Gaming setup","Christmas","Car"};
  int bucket(){return p.getInt("bucket",0);}
- String actual(String k){return bucket()>0&&(k.equals("pot")||k.equals("saved")||k.equals("goal"))?k+bucket():k;}
+ String actual(String k){return bucket()>0&&(k.equals("pot")||k.equals("saved")||k.equals("goal")||k.equals("peakSaved"))?k+bucket():k;}
  String get(String k){return p.getString(actual(k),"");}
  String tag(){return get("tag");}
  String url(){return "https://cash.app/$"+tag();}
@@ -52,7 +52,7 @@ public class MainActivity extends Activity implements SensorEventListener {
   accent=new int[]{0xff7536e9,0xff9945ff,0xffda4162,0xff008565,0xff14768c,0xff4157ed,0xff24242c,0xff882039,0xff9462c3,0xff477daa,0xffbe38aa,0xff007f96,0xffd53d92,0xff19734a,0xffbd510d,0xffa137ce}[p.getInt("theme",0)];
   if(blocked){add(button("Ledger unavailable · retry",lime,()->{readLedger();show();}),58,50);return;}
   if(page==0)scroll.setBackgroundColor(Color.rgb(255-(255-Color.red(accent))/16,255-(255-Color.green(accent))/16,255-(255-Color.blue(accent))/16));
-  LinearLayout head=box(0);TextView logo=label(page==0?"ƀ":"Buck Me",34,page==0?accent:Color.WHITE);logo.setTypeface(Typeface.create("sans-serif-black",3));logo.setLetterSpacing(-.06f);logo.setOnClickListener(v->{if(++taps==7){taps=0;page=0;choose(19);toast("Ксюша ✦");}});part(head,logo,2);if(page==0)part(head,button(flag("hide")?"Reveal":"Hide",panel,()->toggle("hide")),1.3f);part(head,button(tag().isEmpty()?"Set up":"Edit card",accent,()->form(0)),1.5f);add(head,50,0);
+  LinearLayout head=box(0);TextView logo=label(page==0?"ƀ":"Buck Me",34,page==0?accent:Color.WHITE);logo.setTypeface(Typeface.create("sans-serif-black",3));logo.setLetterSpacing(-.06f);logo.setOnClickListener(v->{if(++taps==7){taps=0;page=0;choose(19);toast("Ксюша ✦");}});part(head,logo,2);if(page==0){for(int i=0;i<2;i++){final int who=i;NovaPortrait portrait=new NovaPortrait(p.getInt("portrait"+i,i));head.addView(portrait,dp(34),dp(34));portrait.setContentDescription("Customize profile "+(i+1));portrait.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Portrait").setSingleChoiceItems(new String[]{"Style 1","Style 2","Style 3","Style 4","Style 5","Style 6"},p.getInt("portrait"+who,who),(d,n)->{p.edit().putInt("portrait"+who,n).apply();d.dismiss();show();}).show());}}if(page==0)part(head,button(flag("hide")?"Reveal":"Hide",panel,()->toggle("hide")),1.3f);part(head,button(tag().isEmpty()?"Set up":"Edit card",accent,()->form(0)),1.5f);add(head,50,0);
   if(page!=0)nav();if(page==1){activity();return;}if(page==2){people();return;}if(page==3){studio();return;}
   card=new FrameLayout(this);card.setCameraDistance(dp(1350));card.setBackground(shape(panel,24));card.setClipToOutline(true);card.setElevation(dp(9));add(card,205,18);
   FrameLayout sized=card;sized.post(()->{sized.getLayoutParams().height=Math.round(Math.max(dp(152),sized.getWidth()/2.05f));sized.requestLayout();});
@@ -83,23 +83,58 @@ public class MainActivity extends Activity implements SensorEventListener {
   double all=0;for(int i=0;i<buckets.length;i++)all+=num(p.getString(i==0?"saved":"saved"+i,""));
   add(label("All pots  "+masked(all),14,muted),-1,8);
   add(label(get("pot").isEmpty()?buckets[bucket()]:get("pot"),23,Color.WHITE),-1,24);
-  double a=num(get("saved")),g=num(get("goal"));add(label(masked(a)+"   /   "+(g>0?masked(g):"Set a goal"),18,lime),-1,9);
+  double a=num(get("saved")),g=nextGoal();add(label(masked(a)+"   /   "+(g>0?masked(g):"Set a goal"),18,lime),-1,9);
   ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);bar.setProgressTintList(android.content.res.ColorStateList.valueOf(lime));bar.setProgress(g>0?(int)Math.min(100,a/g*100):0);add(bar,14,9);
   if(!flag("noXP")){int xp=(tag().isEmpty()?0:10)+(entries().length()>0?10:0)+(num(get("budget"))>0?10:0)+(g>0?10:0)+(g>0&&a>=g?60:0);
    add(label("★  "+xp+" XP   ·   "+(xp>=100?"Goal champion":"Saver"),16,lime),-1,10);}
-  if(g>0&&a>=g)add(label("★ Goal reached",17,lime),-1,10);   add(button("Update savings",panel,()->form(3)),48,9);
+  if(!flag("noXP"))add(label("★ "+tierName(level())+" · "+level()+"/5 milestones",17,lime),-1,10);   add(button("Update savings",panel,()->form(3)),48,9);
   add(label("Local tracker only. Review payments in Cash App.\nIndependent project by Ksyusha (Ксюша)",13,muted),-1,20);
  }
  void savingsTile(){
   LinearLayout tile=box(1);GradientDrawable frame=shape(Color.WHITE,20);frame.setStroke(dp(2),panel);tile.setBackground(frame);tile.setPadding(dp(10),dp(10),dp(10),dp(10));
-  ImageView pig=new ImageView(this);pig.setImageResource(R.drawable.piggy);pig.setBackground(shape(0xfff4edff,14));tile.addView(pig,-1,dp(120));
-  double saved=num(get("saved")),goal=num(get("goal"));
+  NovaView pig=new NovaView();tile.addView(pig,-1,dp(160));
+  double saved=num(get("saved")),goal=nextGoal();
   TextView value=label(masked(saved),25,accent);value.setGravity(17);tile.addView(value,-1,-2);
   ProgressBar meter=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);meter.setProgressTintList(android.content.res.ColorStateList.valueOf(accent));meter.setProgress(goal>0?(int)Math.min(100,saved/goal*100):0);meter.setPadding(dp(45),0,dp(45),0);tile.addView(meter,-1,dp(14));
   TextView hint=label(goal==0?"Set your first goal":saved>=goal?"Goal reached!":masked(goal-saved)+" to next goal",14,panel);hint.setGravity(17);tile.addView(hint,-1,dp(34));
   TextView title=button((get("pot").isEmpty()?buckets[bucket()]:get("pot"))+"   ⌄",0xfff3eefb,()->{dialog=new AlertDialog.Builder(this).setTitle("Savings pots").setItems(buckets,(d,i)->{p.edit().putInt("bucket",i).apply();show();}).show();});title.setTextColor(panel);tile.addView(title,-1,dp(44));
-  tile.setOnClickListener(v->form(3));add(tile,-1,13);
+  TextView milestones=label(tierName(level())+" · "+level()+"/5 milestones",14,accent);milestones.setGravity(17);tile.addView(milestones,-1,dp(30));tile.setOnClickListener(v->form(3));add(tile,-1,13);
  }
+
+ String reaction="";long reactionAt=0;
+ double baseGoal(){double g=num(get("goal"));return g>0?g:5000;}
+ double peak(){return Math.max(num(get("saved")),num(get("peakSaved")));}
+ int level(){int n=0;for(int m:new int[]{1,20,100,200,400})if(peak()>=baseGoal()*m)n++;return n;}
+ double nextGoal(){if(flag("noXP"))return num(get("goal"));int[] m={1,20,100,200,400};return baseGoal()*m[Math.min(4,level())];}
+ String tierName(int n){return new String[]{"First steps","Sprout","Orbit","Starlight","Supernova","Galaxy"}[Math.max(0,Math.min(5,n))];}
+ void react(String value){reaction=value;reactionAt=SystemClock.uptimeMillis();}
+ void savingsEditor(){
+  LinearLayout l=box(1);l.setPadding(dp(20),dp(12),dp(20),dp(12));Spinner mode=new Spinner(this);mode.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Deposit","Withdraw","Set total"}));l.addView(mode);EditText amt=input(l,"Amount in USD","",true),goal=input(l,"First milestone in USD",String.format(Locale.US,"%.2f",baseGoal()),true);
+  l.addView(label("Manual tracker only · no funds are moved",13,muted));
+  dialog=new AlertDialog.Builder(this).setTitle("Manual savings").setView(l).setNegativeButton("Cancel",null).setPositiveButton("Save",null).show();
+  dialog.getButton(-1).setOnClickListener(v->{if(!valid(amt)||!valid(goal))return;double amount=num(amt.getText().toString()),g=num(goal.getText().toString()),old=num(get("saved")),oldPeak=peak();int before=level();int action=mode.getSelectedItemPosition();double next=action==0?old+amount:action==1?old-amount:amount;
+   if(g<=0){goal.setError("Goal must be positive");return;}if(next<0||next>99999999.99){amt.setError("Outside savings limits");return;}
+   next=Math.round(next*100)/100.0; p.edit().putString(actual("saved"),String.valueOf(next)).putString(actual("goal"),String.valueOf(g)).putString(actual("peakSaved"),String.valueOf(Math.max(oldPeak,next))).apply();
+   if(next>old)react(!flag("noXP")&&level()>before?"Milestone unlocked!":"Savings grew!");else if(next<old)react("Savings updated");
+   dialog.dismiss();show();
+  });
+ }
+ class NovaPortrait extends View{
+  final int style;final Paint brush=new Paint(3);NovaPortrait(int i){super(MainActivity.this);style=Math.max(0,Math.min(5,i));}
+  protected void onDraw(Canvas c){float z=Math.min(getWidth(),getHeight());c.save();c.translate(getWidth()/2f,getHeight()/2f);c.scale(z/40,z/40);int[] colors={0xffb9a8ff,0xffffc4d9,0xffa7e8d0,0xffffdc9b,0xffa5d1ff,0xffd7b4ea};brush.setColor(colors[style]);c.drawCircle(0,0,19,brush);brush.setColor(0xff40336a);c.drawOval(-11,-13,11,13,brush);brush.setColor(new int[]{0xffeab891,0xffa66a45,0xfff1c9ad,0xffbf825d,0xfff7d7c4,0xff885336}[style]);c.drawOval(-9,-7,9,12,brush);brush.setColor(0xff40336a);c.drawOval(-12,-14,11,0,brush);c.drawCircle(-4,3,1.3f,brush);c.drawCircle(4,3,1.3f,brush);c.restore();}
+ }
+ class NovaView extends View{
+  Paint brush=new Paint(3);NovaView(){super(MainActivity.this);setContentDescription("Savings companion, "+tierName(level()));}
+  void color(int v){brush.setColor(v);}
+  void round(Canvas c,float l,float t,float r,float b,float rad,int color){color(color);c.drawRoundRect(l,t,r,b,rad,rad,brush);}
+  protected void onDraw(Canvas c){super.onDraw(c);float w=getWidth(),h=getHeight();boolean move=!flag("still");double t=SystemClock.uptimeMillis()/1000.0,e=(SystemClock.uptimeMillis()-reactionAt)/1000.0;boolean active=e<2.8&&!reaction.isEmpty(),positive=active&&(reaction.startsWith("Income")||reaction.startsWith("Savings grew")||reaction.startsWith("Milestone"));int n=flag("noXP")?0:level();c.drawColor(n>=3?0xffe2f4e8:0xffe8e0fa);c.save();c.translate(w/2,h*.49f);float scale=Math.min(w/245,h/150);c.scale(scale,scale);
+   for(int i=0;i<n;i++){color(0xffa77ee7);c.drawCircle((i%2==0?-1:1)*(75+i*4),-40+i*15,4+i,brush);}if(n>=3){for(int i=0;i<n;i++)round(c,65+i%2*20,30-i*8,85+i%2*20,37-i*8,3,0xffffc34d);}
+   color(0x35433585);c.drawOval(-48,44,48,52,brush);float y=move?(float)(Math.sin(t*2.4)*3-(positive?Math.abs(Math.sin(e*7))*Math.max(0,1-e/2.8)*20:0)):0;float x=move&&active&&!positive?(float)(Math.sin(e*11)*Math.max(0,1-e/2.8)*7):0;c.translate(x,y);
+   round(c,-42,25,-24,49,8,0xff443586);round(c,24,25,42,49,8,0xff443586);round(c,-49,-37,54,43,19,0xff443586);round(c,-52,-41,51,39,19,0xff9374ef);round(c,-39,-25,39,25,15,0xfffaf6ff);boolean blink=move&&t%4.7<.14;round(c,-23,-12,-15,blink?-10:1,4,0xff443586);round(c,15,-12,23,blink?-10:1,4,0xff443586);color(0xffed83b5);c.drawCircle(-28,10,4,brush);c.drawCircle(28,10,4,brush);color(positive?0xffe55b98:0xff443586);brush.setTextSize(15);brush.setTextAlign(Paint.Align.CENTER);c.drawText(positive?"♥":active?"−":"✦",0,17,brush);round(c,13,-55,17,-37,2,0xff443586);color(0xffffc34d);c.drawText("★",16,-54,brush);c.restore();
+   if(active){color(0xff443586);brush.setTextSize(dp(13));brush.setTextAlign(Paint.Align.CENTER);c.drawText(reaction,w/2,h-dp(7),brush);}if(move)postInvalidateDelayed(33);else if(active)postInvalidateDelayed(250);
+  }
+ }
+
  void choose(int n){slot=n;p.edit().putInt("slot",n).apply();show();}
  void flip(){if(tag().isEmpty()){form(0);return;}if(card==null)return;if(flag("still")){back=!back;face();return;}FrameLayout c=card;c.animate().rotationY(90).setDuration(160).withEndAction(()->{if(c!=card)return;back=!back;face();c.setRotationY(-90);c.animate().rotationY(0).setDuration(180).start();}).start();}
  void face(){
@@ -111,6 +146,7 @@ public class MainActivity extends Activity implements SensorEventListener {
   TextView account=label("   ▣   Checking Account · Manual",14,Color.WHITE);GradientDrawable outline=shape(0x44000000,18);outline.setStroke(dp(1),Color.WHITE);account.setBackground(outline);l.addView(account,-1,dp(34));card.addView(l,-1,-1);
  }
  void form(int mode){
+  if(mode==3){savingsEditor();return;}
   if(mode==2&&tag().isEmpty()){form(0);return;}   String[][] keys={{"tag","name"+slot,"last"+slot},{"recipient"},{"amount"},{"saved","goal"}};
   String[][] labels={{"Your $Cashtag","Card nickname","Last four digits only (optional)"},{"Recipient $Cashtag"},{"Request amount in USD"},{"Saved in USD","Goal in USD"}};
   LinearLayout fields=box(1);fields.setPadding(dp(22),dp(15),dp(22),dp(8));EditText[] in=new EditText[keys[mode].length];
@@ -189,7 +225,7 @@ public class MainActivity extends Activity implements SensorEventListener {
   if(index>=0){org.json.JSONObject old=entries().optJSONObject(index);amount.setText(String.format(Locale.US,"%.2f",Math.abs(old.optLong("cents"))/100.0));income.setChecked(old.optLong("cents")>0);category.setSelection(old.optInt("group"));note.setText(old.optString("note"));}
   sheet("Manual entry",l,()->{
    if(!valid(amount))return;long cents=Math.round(num(amount.getText().toString())*100);if(cents<=0){amount.setError("Must be positive");return;}
-   try{org.json.JSONObject r=new org.json.JSONObject();r.put("cents",income.isChecked()?cents:-cents);r.put("note",note.getText().toString());r.put("group",category.getSelectedItemPosition());r.put("day",new java.text.SimpleDateFormat("yyyy-MM-dd",Locale.US).format(new java.util.Date()));org.json.JSONArray rows=entries();if(index>=0){r.put("day",rows.getJSONObject(index).getString("day"));rows.put(index,r);}else rows.put(r);saveLedger(rows.toString());dialog.dismiss();show();}catch(Exception ex){toast("Could not save entry");}
+   try{org.json.JSONObject r=new org.json.JSONObject();r.put("cents",income.isChecked()?cents:-cents);r.put("note",note.getText().toString());r.put("group",category.getSelectedItemPosition());r.put("day",new java.text.SimpleDateFormat("yyyy-MM-dd",Locale.US).format(new java.util.Date()));org.json.JSONArray rows=entries();if(index>=0){r.put("day",rows.getJSONObject(index).getString("day"));rows.put(index,r);}else rows.put(r);saveLedger(rows.toString());if(index<0)react(income.isChecked()?"Income recorded!":"Expense recorded");dialog.dismiss();if(index<0)page=0;show();}catch(Exception ex){toast("Could not save entry");}
   });
  }
  void activity(){
