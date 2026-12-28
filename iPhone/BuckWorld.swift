@@ -17,6 +17,8 @@ struct BuckWorld: View {
     @State private var message = ""
     @State private var reset = false
     @State private var now = WorldState.today
+    @State private var liveMessage = ""
+    @AppStorage("world.liveActivity") private var worldLive = false
 
     private let names = ["Sunset Docks", "Signal Arcade", "Chrome Market", "Moonrise Tower"]
     private let jobs = ["Deliver arcade tokens", "Repair a neon sign", "Design a showcase", "Host a rooftop show"]
@@ -81,6 +83,23 @@ struct BuckWorld: View {
                             .disabled(model.equipped == i || (!model.owns(i) && model.credits < WorldState.price[i]))
                     }.padding(12).background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 13))
                 }
+                if #available(iOS 16.2, *) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("LIVE ACTIVITY").font(.headline)
+                        Text("Show fictional game progress on the Lock Screen and Dynamic Island on supported iPhones. No financial records are displayed.").font(.caption).foregroundStyle(.secondary)
+                        HStack {
+                            Button("Start / refresh") {
+                                worldLive = true
+                                publishActivity("Exploring Seabright City", start: true)
+                            }.buttonStyle(.borderedProminent).tint(neon).foregroundStyle(dark)
+                            Button("Stop", role: .destructive) {
+                                worldLive = false
+                                Task { await WorldLiveActivity.stop(); liveMessage = "Live Activity stopped" }
+                            }.buttonStyle(.bordered)
+                        }
+                        if !liveMessage.isEmpty { Text(liveMessage).font(.caption) }
+                    }.padding(12).background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 13))
+                }
                 Text("PERSONALITY").font(.headline)
                 Picker("World messages", selection: $personality) {
                     ForEach(["Classic", "Chaotic", "Silent"], id: \.self) { Text($0) }
@@ -105,7 +124,7 @@ struct BuckWorld: View {
         .onChange(of: allowed) { if !$0 { effect = false } }
         .alert("Reset fictional progress?", isPresented: $reset) {
             Button("Cancel", role: .cancel) { }
-            Button("Reset", role: .destructive) { wire = WorldState().encoded; selected = 0; message = "Game reset"; effect = false; refresh() }
+            Button("Reset", role: .destructive) { wire = WorldState().encoded; selected = 0; message = "Game reset"; effect = false; refresh(); worldLive = false; if #available(iOS 16.2, *) { Task { await WorldLiveActivity.stop() } } }
         } message: { Text("This only deletes Buck World credits, XP and cosmetics. Your financial records are not affected.") }
     }
 
@@ -145,6 +164,22 @@ struct BuckWorld: View {
         }
     }
 
+
+    @available(iOS 16.2, *)
+    private func publishActivity(_ event: String, start: Bool) {
+        let snapshot = model
+        Task { @MainActor in
+            do {
+                guard worldLive else { return }
+                try await WorldLiveActivity.publish(event: event, level: snapshot.level, xp: snapshot.xp, start: start)
+                if worldLive && start { liveMessage = "Live Activity requested · check Lock Screen or Dynamic Island" }
+            } catch {
+                worldLive = false
+                liveMessage = error.localizedDescription
+            }
+        }
+    }
+
     private enum Move { case daily, job(Int), cosmetic(Int) }
     private func refresh() { now = WorldState.today; var s = WorldState(wire); s.rollover(now); wire = s.encoded }
     private func perform(_ move: Move) {
@@ -163,6 +198,15 @@ struct BuckWorld: View {
         wire = s.encoded
         guard success else { message = "Unavailable. Check the job, day or cosmetic cost."; return }
         message = personality == "Chaotic" ? label + " · Certified neon menace!" : label
+        if worldLive, #available(iOS 16.2, *) {
+            let activityEvent: String
+            switch move {
+            case .daily: activityEvent = "Daily drop claimed"
+            case .job: activityEvent = "City job completed"
+            case .cosmetic: activityEvent = "Cosmetic updated"
+            }
+            publishActivity(activityEvent, start: false)
+        }
         if personality == "Silent" { effect = false; return }
         if vibrate { UISelectionFeedbackGenerator().selectionChanged() }
         if allowed { effectSymbol = symbol; effectID = UUID(); effect = true }
