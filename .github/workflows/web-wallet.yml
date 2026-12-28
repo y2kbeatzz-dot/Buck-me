@@ -1,0 +1,43 @@
+name: Buck World web wallet
+on:
+  push:
+    paths:
+      - 'web-wallet/**'
+      - '.github/workflows/web-wallet.yml'
+  pull_request:
+    paths:
+      - 'web-wallet/**'
+      - '.github/workflows/web-wallet.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web-wallet
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web-wallet/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/browser-smoke.mjs
+      - uses: actions/upload-artifact@v6
+        with:
+          name: BuckWorld-Web
+          path: web-wallet/dist
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: BuckWorld-Web-Screenshots
+          path: web-wallet/test-results
+          if-no-files-found: ignore

@@ -506,7 +506,10 @@ struct Wallet: View {
                 }
             }
         }.onAppear{if !ready {loadRecords()}}.onOpenURL{url in
-            if url.scheme == "buckme" {tab = ["cards":0,"activity":1,"people":2][url.host ?? ""] ?? 0}
+            if url.scheme == "buckme" {
+                if url.host == "world", ready && !storageIssue && (!lock || unlocked) { tab = 0; worldOpen = true }
+                else { tab = ["cards":0,"activity":1,"people":2][url.host ?? ""] ?? 0 }
+            }
         }.overlay { if lock && phase != .active { Color.black.ignoresSafeArea() } }.preferredColorScheme(tab == 0 ? .light : .dark).tint(tab == 0 ? violet : lime).onChange(of:hide){h in if h {if #available(iOS 16.1,*) {Task{try? await LiveGoal.update(bucket,0,0,start:true);liveMessage = ""}}}}.onChange(of:phase){s in
             if s == .background {auth?.invalidate();auth = nil;unlocked = false;edit = false;inspect = false;worldOpen = false;if lock {tab = 0}}
         }

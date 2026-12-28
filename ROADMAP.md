@@ -36,3 +36,10 @@
 ## Release gate
 - [ ] Review all issues/PRs, platform and wearable builds, automated and device tests, signed package handling, existing data migration, accessibility, threat model, dependency/secret scans, artifact hashes, current documentation and provider approvals for any enabled payment features.
 - [ ] Bump package versions/build numbers together only when release scope is confirmed. Tag reviewed main commit, inspect CI draft and install packages. Publish only after successful checks and maintainer review.
+
+### Seabright Wallet prototype
+- [x] Playable independent fictional wallet with separate browser data, caps, tiers, FIFO overflow queue, ATM map, virtual contacts and irreversible vault.
+- [x] Motion, original foil card themes, audio feedback, original map, interactive story testing and simulated status island.
+- [x] Native opt-in ActivityKit implementation for Buck World progress, pending native CI and supported-device verification.
+- [ ] Review native device signing/installation and Live Activity behavior; decide whether to port web game rules into native apps.
+- [ ] Review web demo and authorize static deployment; keep real provider integration independent.

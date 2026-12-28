@@ -24,3 +24,8 @@
 Existing release: redesigned checking/savings cards, purple launch screen, original artwork, experimental watch apps and QR pass tools. Builds validated in CI, not documented as physical-device tested.
 
 Earlier releases: see [official release history](https://github.com/y2kbeatzz-dot/Buck-me/releases). Existing release tags/artifacts are unchanged.
+
+## Unreleased — Seabright Wallet & Live Activity
+- Added separate playable React wallet game using fictional VB, cash/checking caps, locked savings, automatic tiers, pending payouts, fictional co-owners, map ATMs, motion, procedural effects and local persistence.
+- Added native Buck World opt-in Live Activity for fictional game events and level progress, with Lock Screen and Dynamic Island layouts.
+- Added reproducible web production build, state tests and browser smoke workflow; alpha.2 remains the published native preview.
