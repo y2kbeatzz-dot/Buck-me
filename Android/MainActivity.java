@@ -20,6 +20,7 @@ public class MainActivity extends Activity implements SensorEventListener {
  FrameLayout card;
  int slot;
  boolean back;
+ boolean introShown;
  String[] names={"Neon Nights", "Ocean Drive", "Heatwave", "Midnight Chrome", "Millionaire", "Lavender Dreams", "Vice Sunset", "Blackout", "Blood Money", "Cotton Candy", "Florida Fever", "Diamond District", "Phantom", "Cyber Circuit", "Gothic Rose", "999", "Paradise Lost", "Hologram", "Retro Wave", "Ksyusha Edition"};
  String[] themes={"Buck Me Classic", "Vice Purple", "Miami Sunset", "Neon Paradise", "Tropical Nights", "Cyberpunk", "Midnight Black", "Gothic Romance", "Lavender Blush", "Angelic", "Retro Arcade", "Ocean Breeze", "Bubblegum Pink", "Christmas", "Halloween", "Ksyusha Special Edition", "Miami Vice", "Blood Moon", "Toxic Green", "Black and Gold", "Holographic", "AMOLED Black"};
  int bg=0xff100b20, panel=0xff261c40, lime=0xffeaff76, muted=0xffc1b2de;
@@ -55,6 +56,7 @@ public class MainActivity extends Activity implements SensorEventListener {
   if(blocked){add(button("Ledger unavailable · retry",lime,()->{readLedger();show();}),58,50);return;}
   if(page==0)scroll.setBackgroundColor(Color.rgb(255-(255-Color.red(accent))/16,255-(255-Color.green(accent))/16,255-(255-Color.blue(accent))/16));
   LinearLayout head=box(0);TextView logo=label(page==0?"ƀ":"Buck Me",34,page==0?accent:Color.WHITE);logo.setTypeface(Typeface.create("sans-serif-black",3));logo.setLetterSpacing(-.06f);logo.setOnClickListener(v->{if(++taps==7){taps=0;page=0;choose(19);toast("Ксюша ✦");}});part(head,logo,2);if(page==0)part(head,button(flag("hide")?"Reveal":"Hide",panel,()->toggle("hide")),1.3f);part(head,button(tag().isEmpty()?"Set up":"Edit card",accent,()->form(0)),1.5f);add(head,50,0);
+  if(!introShown&&page==0){introShown=true;if(motionAllowed()){logo.setScaleX(.84f);logo.setScaleY(.84f);logo.animate().scaleX(1).scaleY(1).setDuration(350).start();}}
   if(page!=0)nav();if(page==1){activity();return;}if(page==2){people();return;}if(page==3){studio();return;}
   card=new FrameLayout(this);card.setCameraDistance(dp(1350));card.setBackground(shape(panel,24));card.setClipToOutline(true);card.setElevation(dp(9));add(card,205,18);
   FrameLayout sized=card;sized.post(()->{sized.getLayoutParams().height=Math.round(Math.max(dp(152),sized.getWidth()/2.05f));sized.requestLayout();});
@@ -72,6 +74,7 @@ public class MainActivity extends Activity implements SensorEventListener {
   });perks.setTextColor(panel);add(perks,47,10);
   LinearLayout actions=box(0);part(actions,button("↗  Pay",panel,()->form(1)),1);part(actions,button("↙  Request",accent,()->form(2)),1);add(actions,60,22);
   add(button("Show my QR   /   Flip card",panel,()->{if(tag().isEmpty())form(0);else flip();}),50,10);
+  add(button("🌴 Buck World · fictional game",accent,()->{dialog=BuckWorld.open(this);}),54,10);
   add(button("Tap to pay   ·   Wallet & Cash App",panel,()->wallet()),48,10);
   nav();
   LinearLayout details=box(1);details.setBackground(shape(bg,20));details.setPadding(dp(14),dp(12),dp(14),dp(20));add(details,-1,15);root=details;
@@ -118,8 +121,9 @@ public class MainActivity extends Activity implements SensorEventListener {
   LinearLayout fields=box(1);fields.setPadding(dp(22),dp(15),dp(22),dp(8));EditText[] in=new EditText[keys[mode].length];
   for(int i=0;i<in.length;i++){EditText e=in[i]=new EditText(this);fields.addView(label(labels[mode][i],14,muted));e.setSingleLine();e.setText(mode==1?recipient:get(keys[mode][i]));recipient="";if(mode>=2||i==2)e.setInputType(i==2?2:8194);e.setFilters(new InputFilter[]{new InputFilter.LengthFilter(i==2?4:21)});fields.addView(e,-1,dp(55));}
   EditText pay=mode==1?input(fields,"Amount in USD","",true):null;
-  if(mode==1)fields.addView(label("Check the recipient and enter the amount in Cash App.",14,muted));
+  if(mode==1)fields.addView(label("External payment preview. Check the recipient and enter the amount in Cash App. Buck Me cannot verify payment.",14,muted));
   EditText memo=mode==2?input(fields,"Note or emoji","",false):null;
+  if(memo!=null){memo.setFilters(new InputFilter[]{new InputFilter.LengthFilter(120)});StickerStudio.addToNote(this,fields,memo);}
   ScrollView scrollFields=new ScrollView(this);scrollFields.addView(fields);
   AlertDialog d=new AlertDialog.Builder(this).setTitle(new String[]{"Edit card","Pay","Request","Manual savings"}[mode]).setView(scrollFields).setNegativeButton("Cancel",null).setPositiveButton(new String[]{"Save","Review","Share","Save"}[mode],null).show();
   dialog=d;d.getButton(-1).setOnClickListener(v->{String[] s=new String[in.length];for(int i=0;i<s.length;i++){s[i]=in[i].getText().toString().trim();if(mode>=2&&!s[i].matches("[0-9]{1,8}([.][0-9]{1,2})?")){in[i].setError("Enter dollars and cents");return;}}
@@ -260,6 +264,7 @@ public class MainActivity extends Activity implements SensorEventListener {
   for(String[] pair:new String[][]{{"noXP","Disable achievements"},{"gyro","Tilt with device"},{"hide","Hide totals"},{"still","Reduce motion"},{"quiet","Mute haptics"},{"secure","Block screenshots"}}){String k=pair[0];add(button(pair[1]+(flag(k)?"  ✓":""),panel,()->toggle(k)),48,10);}
   add(button("Device lock"+(flag("lock")?"  ✓":""),panel,()->{if(flag("lock"))toggle("lock");else unlock();}),50,10);
   add(button("Emoji Studio",accent,()->{dialog=StickerStudio.open(this);}),48,10);
+  add(button("Buck World · fictional game",accent,()->{dialog=BuckWorld.open(this);}),48,10);
   add(button("Motion intensity · "+new String[]{"Off","Balanced","High"}[Math.max(0,Math.min(2,p.getInt("motionIntensity",1)))],panel,()->{dialog=new AlertDialog.Builder(this).setTitle("Motion intensity").setItems(new String[]{"Off","Balanced","High"},(d,i)->{p.edit().putInt("motionIntensity",i).apply();show();}).show();}),48,10);
   add(button("Releases and updates",panel,()->startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/y2kbeatzz-dot/Buck-me/releases")))),48,14);
   add(button("Share design code",panel,()->share("BM1-"+slot+"-"+p.getInt("theme",0)+"-"+p.getInt("foil",65))),48,10);
@@ -328,9 +333,14 @@ public class MainActivity extends Activity implements SensorEventListener {
  void readLedger(){
   try{
    String v=p.getString("sealedLedger",null);
-   if(v!=null)plaintext=Vault.open(v);
-   else if(p.contains("ledger"))saveLedger(p.getString("ledger","[]"));
-   new org.json.JSONArray(plaintext);
+   boolean migrate=v==null&&p.contains("ledger");
+   String candidate=v!=null?Vault.open(v):migrate?p.getString("ledger","[]"):"[]";
+   org.json.JSONArray records=new org.json.JSONArray(candidate);
+   for(int i=0;i<records.length();i++){
+    org.json.JSONObject r=records.getJSONObject(i);int group=r.getInt("group");
+    if(group<0||group>=cats.length||!r.has("cents")||!r.has("day"))throw new java.io.IOException("Invalid ledger record");
+   }
+   if(migrate)saveLedger(candidate);else plaintext=candidate;
    blocked=false;
   }catch(Exception e){blocked=true;}
  }

@@ -11,8 +11,10 @@ import CoreImage.CIFilterBuiltins
 }
 
 struct Wallet: View {
-    @AppStorage("tag") var tag = ""
-    @AppStorage("bucket") var bucket = 0
+    @AppStorage("tag") private var storedTag = ""
+    var tag: String { get { PaymentHandoff.tag(storedTag) ?? "" } nonmutating set { storedTag = newValue } }
+    @AppStorage("bucket") private var storedBucket = 0
+    var bucket: Int { get { max(0, min(5, storedBucket)) } nonmutating set { storedBucket = max(0, min(5, newValue)) } }
     @AppStorage("progression") var progression = true
     @AppStorage("bio") var bio = ""
     @AppStorage("pronouns") var pronouns = ""
@@ -28,7 +30,10 @@ struct Wallet: View {
     var savedTotal:Double { (0...5).reduce(0.0){$0 + UserDefaults.standard.double(forKey:$1 == 0 ? "saved" : "saved"+String($1))} }
     var xp:Int { (tag.isEmpty ? 0:10) + (limit > 0 ? 10:0) + (rows.isEmpty ? 0:10) + (goal > 0 ? 10:0) + (goal > 0 && saved >= goal ? 60:0) }
 
-    @AppStorage("slot") var slot = 0
+    @AppStorage("slot") private var storedSlot = 0
+    var slot: Int { get { max(0, min(19, storedSlot)) } nonmutating set { storedSlot = max(0, min(19, newValue)) } }
+    @AppStorage("reactionMature") private var reactionMature = false
+    @State private var worldOpen = false
     @State var flipped = false
     @State var offset = CGSize.zero
     @State var mode = 0
@@ -63,7 +68,8 @@ struct Wallet: View {
     }
     func qr() -> UIImage {
         let f = CIFilter.qrCodeGenerator()
-        f.message = Data("https://cash.app/$\(tag)".utf8)
+        guard let url = PaymentHandoff.url(tag) else { return UIImage() }
+        f.message = Data(url.absoluteString.utf8)
         guard let out = f.outputImage, let cg = CIContext().createCGImage(out,from:out.extent) else { return UIImage() }
         return UIImage(cgImage:cg)
     }
@@ -175,7 +181,15 @@ struct Wallet: View {
         }catch{feedback = "Unable to save securely. Your previous records are unchanged.";return false}
     }
     var month:[Item]{rows.filter{Calendar.current.isDate($0.date,equalTo:Date(),toGranularity:.month)}}
-    func total(_ list:[Item])->Double { Double(list.reduce(0){$0 + $1.cents})/100 }
+    func total(_ list:[Item])->Double {
+        var cents = 0
+        for row in list {
+            let (value, overflow) = cents.addingReportingOverflow(row.cents)
+            if overflow { return list.reduce(0.0){ $0 + Double($1.cents) }/100 }
+            cents = value
+        }
+        return Double(cents)/100
+    }
     func amountValue(_ s:String)->Double? {
         let text = s.replacingOccurrences(of:",",with:".")
         return text.range(of:"^[0-9]{1,8}([.][0-9]{1,2})?$",options:.regularExpression) == nil ? nil : Double(text)
@@ -238,7 +252,7 @@ struct Wallet: View {
                         Button("Edit card"){start(0)}
                         Button("Card artwork"){tab = 3}
                         Button("Customize"){tab = 3}
-                        if !tag.isEmpty {Button("Copy link"){UIPasteboard.general.string = "https://cash.app/$"+tag}}
+                        if let url = PaymentHandoff.url(tag) {Button("Copy link"){UIPasteboard.general.string = url.absoluteString}}
                     }
                     .fullScreenCover(isPresented:$inspect){
                         VStack{HStack{Text(names[slot]).bold();Spacer();Button("Close"){inspect = false}};Spacer();card;Spacer()}.padding()
@@ -249,6 +263,7 @@ struct Wallet: View {
                     Button("Browse designs"){tab = 3}.padding(8)
                 }.padding(14).background(.white,in:RoundedRectangle(cornerRadius:13)).foregroundStyle(panel).tint(violet)
                 HStack {action("↗ Pay",lime){start(1)};action("↙ Request",violet){start(tag.isEmpty ? 0 : 2)}}
+                action("🌴 Buck World · fictional game",violet){worldOpen = true}
                 action("Buck Me pass · Apple Wallet",panel){paySetup = true}
                     .sheet(isPresented:$paySetup){NavigationStack{BMSetup().toolbar{Button("Close"){paySetup = false}}}}
                 action(flipped ? "Show front" : "Show my QR",panel){flip()}
@@ -276,7 +291,7 @@ struct Wallet: View {
                     }
                 }
                 action("Record activity",panel){tab = 1}
-                Picker("Savings pot",selection:$bucket){ForEach(buckets.indices,id: \.self){i in Text(buckets[i]).tag(i)}}.pickerStyle(.menu)
+                Picker("Savings pot",selection:Binding(get:{bucket},set:{bucket = $0})){ForEach(buckets.indices,id: \.self){i in Text(buckets[i]).tag(i)}}.pickerStyle(.menu)
                 Text(pot.isEmpty ? "Savings" : pot).font(.title2.bold()).id(goalVersion)
                 Text("All pots  "+masked(savedTotal)).font(.caption)
                 if progression {Text("★  "+String(xp)+" XP · "+(xp >= 100 ? "Goal champion" : "Saver")).foregroundStyle(lime)}
@@ -378,7 +393,7 @@ struct Wallet: View {
     var previewPanel:some View {
         Section("Preview"){
                 skin.aspectRatio(CGFloat(1.636),contentMode:.fit).clipShape(RoundedRectangle(cornerRadius:16)).id(revision)
-                Picker("Design",selection:$slot){ForEach(names.indices,id: \.self){i in Text(names[i]).tag(i)}}.onChange(of:slot){_ in flipped = false}
+                Picker("Design",selection:Binding(get:{slot},set:{slot = $0})){ForEach(names.indices,id: \.self){i in Text(names[i]).tag(i)}}.onChange(of:slot){_ in flipped = false}
             }
     }
     var toolsPanel:some View {
@@ -424,6 +439,7 @@ struct Wallet: View {
                 Toggle("Tilt with device",isOn:$gyro);Toggle("Haptics",isOn:$vibrate);Toggle("Card motion",isOn:$motion)
                 Picker("Motion intensity",selection:$motionIntensity){Text("Off").tag(0);Text("Balanced").tag(1);Text("High").tag(2)}
                 NavigationLink("Emoji Studio"){StickerStudio()}
+                NavigationLink("Buck World · fictional game"){BuckWorld()}
             }
     }
     var designCode:String { "BM1-\(slot)-\(theme)-\(Int((shine*100).rounded()))" }
@@ -483,11 +499,16 @@ struct Wallet: View {
                     friends.tabItem{Label("People",systemImage:"person.2.fill")}.tag(2)
                     settings.tabItem{Label("Studio",systemImage:"paintbrush.fill")}.tag(3)
                 }.onChange(of:tab){_ in feedback = ""}.sheet(isPresented:$edit){form}
+                .sheet(isPresented:$worldOpen) {
+                    NavigationStack {
+                        BuckWorld().toolbar { ToolbarItem(placement:.cancellationAction) { Button("Close"){ worldOpen = false } } }
+                    }
+                }
             }
         }.onAppear{if !ready {loadRecords()}}.onOpenURL{url in
             if url.scheme == "buckme" {tab = ["cards":0,"activity":1,"people":2][url.host ?? ""] ?? 0}
         }.overlay { if lock && phase != .active { Color.black.ignoresSafeArea() } }.preferredColorScheme(tab == 0 ? .light : .dark).tint(tab == 0 ? violet : lime).onChange(of:hide){h in if h {if #available(iOS 16.1,*) {Task{try? await LiveGoal.update(bucket,0,0,start:true);liveMessage = ""}}}}.onChange(of:phase){s in
-            if s == .background {auth?.invalidate();auth = nil;unlocked = false;edit = false;inspect = false}
+            if s == .background {auth?.invalidate();auth = nil;unlocked = false;edit = false;inspect = false;worldOpen = false;if lock {tab = 0}}
         }
     }
     var form:some View {
@@ -499,10 +520,19 @@ struct Wallet: View {
                     TextField("Optional last four only",text:$digits).keyboardType(.numberPad).onChange(of:digits){ v in digits = String(v.prefix(4)) }
                 }
                 if mode == 3 { TextField("Goal in USD",text:$second).keyboardType(.decimalPad) }
-                if mode == 2 {TextField("Note or emoji",text:$message).onChange(of:message){_ in request = ""}}
+                if mode == 2 {
+                    TextField("Note or emoji",text:$message).onChange(of:message){_ in request = ""}
+                    Menu("Add emoji") {
+                        ForEach(ReactionCatalog.items.filter{ reactionMature || !$0.mature }) { item in
+                            Button(item.symbol + "  " + item.title) {
+                                message = String((message + item.symbol).prefix(120)); request = ""
+                            }
+                        }
+                    }
+                }
                 if mode == 1 {
                     TextField("Amount in USD",text:$second).keyboardType(.decimalPad).onChange(of:second){_ in request = ""}
-                    Text("Enter the amount again and confirm the recipient in Cash App.")
+                    Text("External payment preview. Enter the amount again and confirm the recipient in Cash App. Buck Me cannot verify payment.")
                 }
                 if !error.isEmpty { Text(error).foregroundStyle(.red) }
                 if request.isEmpty { Button(["Save","Review payment","Prepare request","Save"][mode]){submit()} }
@@ -632,21 +662,26 @@ private let bmSymbol: UIImage = {
 
 private struct BMRoot: View {
     @State private var splash = true
+    @State private var splashScale = 0.87
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("motion") private var motion = true
     @AppStorage("motionIntensity") private var motionIntensity = 1
     var body: some View {
-        Wallet().overlay {
+        let animated = motion && !reduceMotion && motionIntensity > 0 && !ProcessInfo.processInfo.isLowPowerModeEnabled
+        Wallet().accessibilityHidden(splash).overlay {
             if splash {
                 ZStack {
                     LinearGradient(colors:[.indigo,Color(red:0.5,green:0.1,blue:0.92),.indigo],startPoint:.topLeading,endPoint:.bottomTrailing).ignoresSafeArea()
+                    if animated { CosmeticBurst(symbol:"💸",intensity:motionIntensity) }
                     VStack(spacing:12) {
-                        Image(uiImage:bmLogo).renderingMode(.template).resizable().scaledToFit().frame(width:240).accessibilityLabel("Buck Me")
-                        EmptyView()
+                        Image(uiImage:bmLogo).renderingMode(.template).resizable().scaledToFit().frame(width:240).scaleEffect(animated ? splashScale : 1).accessibilityLabel("Buck Me")
+                        Text("Money with personality").font(.headline)
+                        Button("Skip intro") { splash = false }.buttonStyle(.bordered)
                     }.foregroundStyle(.white)
                 }.task {
-                    try? await Task.sleep(nanoseconds:950_000_000)
-                    withAnimation(motion && !reduceMotion && motionIntensity > 0 && !ProcessInfo.processInfo.isLowPowerModeEnabled ? .easeOut(duration:0.25) : nil) { splash = false }
+                    if animated { withAnimation(.spring(response:0.42,dampingFraction:0.58)) { splashScale = 1 } }
+                    do { try await Task.sleep(nanoseconds:animated ? 900_000_000 : 180_000_000) } catch { return }
+                    withAnimation(animated ? .easeOut(duration:0.2) : nil) { splash = false }
                 }
             }
         }
@@ -685,7 +720,8 @@ private struct BMMascot: View {
 }
 
 private struct BMProfilePass: View {
-    @AppStorage("tag") private var tag = ""
+    @AppStorage("tag") private var storedTag = ""
+    private var tag: String { PaymentHandoff.tag(storedTag) ?? "" }
     @State private var choosing = false
     @State private var addition: BMAddition?
     @State private var notice = ""

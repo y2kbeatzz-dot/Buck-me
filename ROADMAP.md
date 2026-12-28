@@ -7,14 +7,17 @@
 - [x] Cross-platform public profile URL validation and CI unit tests.
 - [x] Validate the initial v3 foundation in CI (run 52171249455).
 - [x] Validate updated Android action versions on CI (run 52173633576).
-- [ ] Validate updated iOS action versions and new default Intel runner on CI; test physical iOS/Android/watch devices and migration.
+- [x] Intel default runner and Node 24 action versions validated in CI (52176038287); alpha.1 published from the validated head.
+- [ ] Test physical iOS/Android/watch devices and migration.
 
 ## Milestone B — original visual identity
 - [x] Initial six original cosmetic stickers, local search and favorites, finite previews.
 - [x] Six new color palettes appended without changing existing indices.
 - [x] App/OS motion settings and low-power guard for card/preview effects.
-- [ ] Remaining requested original emoji pack, keyboard, shareable art/reactions, payment notes.
-- [ ] Reusable money/coin/trail/confetti/hologram effects, animated balances (manual only), backgrounds, navigation, app icon/splash, battery profiling and reduced-motion coverage. Original optional sound/haptics.
+- [x] Expand to 14 original designs and 7 additional system emoji reactions; search, favorites, recent, opt-in mature reaction, sharing and request-note picker.
+- [ ] Share actual custom sticker images, cross-device reactions and connected notifications.
+- [x] Reusable finite money/emoji burst for fictional rewards and previews, skip-enabled animated iPhone splash and Android logo entrance, motion preferences and OS power guard.
+- [ ] Further original animations, backgrounds, animated manual balances, battery profiling, optional original sound effects.
 - [ ] Dark/light mode, full wallpaper/GIF/font/gradient/button customization, theme import/export and decorative card studio refinements.
 
 ## Milestone C — payment and security
@@ -25,7 +28,8 @@
 
 ## Milestone D — local + connected personalization
 - [ ] Buck Tags/profile picture/banner and custom profile themes; contacts favorites, privacy, blocking/reporting only after server support.
-- [ ] Cosmetic levels/rewards/collectibles/title achievements, no gambling or real-money balance.
+- [x] Offline Buck World: fictional VB, daily drop, four Seabright City districts, jobs, XP, four cosmetic badges/outfits, personality modes, local save and reset.
+- [ ] Expand into richer local minigames, achievement cards, seasonal events, original city map and cosmetics. Connected social feed and virtual transfers require separate backend/privacy scope; no artificial remote accounts or live leaderboards.
 - [ ] Developer dashboard diagnostics, version, safe feature flags, sandbox/preview and release links.
 - [ ] Improve contributor page, website previews, theme/emoji gallery, FAQ and review privacy policy; enable Pages via maintainer.
 
