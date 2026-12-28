@@ -11,8 +11,8 @@ targets:
         CFBundleDisplayName: Buck Me
         WKApplication: true
         WKWatchOnly: true
-        CFBundleShortVersionString: "2.2.0"
-        CFBundleVersion: "5"
+        CFBundleShortVersionString: "2.3.0"
+        CFBundleVersion: "6"
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.ksyusha.buckwatch
