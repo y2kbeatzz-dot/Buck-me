@@ -7,6 +7,9 @@ targets:
     sources:
       - iPhone
       - Shared
+      - path: NativeWeb/WorldWallet
+        type: folder
+        buildPhase: resources
       - path: Android/res/drawable-nodpi
         buildPhase: resources
     dependencies:

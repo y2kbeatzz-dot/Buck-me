@@ -54,3 +54,6 @@ Emoji Studio adds 14 original designs and seven system emoji, favorites, recent 
 ### Playable Seabright Wallet web demo
 
 The separate [web-wallet](web-wallet/) project is an original local-only browser game. Run `cd web-wallet && npm ci && npm run dev`. It includes cash/checking/vault, four tiers, pending payouts, interactive city cashpoints, virtual co-owner requests, animated foil cards and sounds. VB is not money; no real accounts or payment cards. Web builds/tests run via the Buck World web wallet Actions workflow. Native Buck World Live Activity code is separate and needs an iOS 16.2+ device with Live Activities enabled.
+
+### Seabright Wallet (development)
+Open **Play Seabright Wallet** on the phone dashboard for the offline, fictional wallet with a lilac/violet design, animated original Pip savings companion, tier cards, pending payouts, ATM flows and simulated transfers. Its virtual credits (VB) are completely separate from real manual financial records. On eligible iPhones, open the wallet's **Live** menu to explicitly start or stop a native Live Activity showing only fictional goal progress. No real payments, Cash App transaction integration or cross-device sync is provided by this game. Build the offline resource as described in [BUILD.md](BUILD.md).

@@ -148,6 +148,7 @@ try {
     .fill("500");
   const thumb = button("Confirm vault lock");
   await thumb.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(450); // Let the animated tab and scroll settle before pointer input.
   const handle = await thumb.boundingBox();
   const track = await page.locator(".swipe").boundingBox();
   await page.mouse.move(

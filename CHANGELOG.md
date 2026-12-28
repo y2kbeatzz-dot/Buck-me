@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased — Buck World development
+- Redesign Seabright Wallet with a distinct light lilac/violet identity, original evolving Pip artwork, animated cards and tactile flows. Embed the offline wallet in iOS and Android; add opt-in ActivityKit progress for the fictional wallet. Keep real financial data and fictional balances separate.
 - Add original fictional Seabright City mode on iPhone and Android, local daily drops and jobs, XP, unlockable districts and cosmetic shop.
 - Expand original stickers from six to fourteen; add seven system emoji, recent filter, favorites and opt-in mature reaction, request-note picker and emoji sharing.
 - Add finite animated cosmetic money/emoji bursts, skippable iPhone splash and Android entrance effect, classic/chaotic/silent fictional reward messages.

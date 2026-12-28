@@ -62,6 +62,23 @@ import {
 } from "./wallet.js";
 import { playFx } from "./sound.js";
 import "./style.css";
+import "./playful.css";
+import pip0 from "./assets/pip0.png";
+import pip1 from "./assets/pip1.png";
+import pip2 from "./assets/pip2.png";
+import pip3 from "./assets/pip3.png";
+const PIP = [pip0,pip1,pip2,pip3];
+const nativeShell = Boolean(window.BuckNative) || new URLSearchParams(window.location.search).has("native");
+const nativeReduced = Boolean(window.BuckNative?.reduceMotion) || new URLSearchParams(window.location.search).get("motion")==="0";
+function SavingsBuddy({ stage, reactTo }) {
+  const systemReduce=useReducedMotion(); const reduce=systemReduce || nativeReduced;
+  const names=["Little by little","Nice progress!","Look at us grow!","Savings superstar!"];
+  return <div className={"buddy-scene buddy-"+stage}>
+    <span className="buddy-tag"><Sparkles size={12}/> PIP • {names[stage]}</span>
+    <motion.img key={stage+"-"+reactTo} src={PIP[stage]} alt={["A small worried mint star with a coin","A smiling mint star with coins","An excited mint star with a crown","A crowned mint star with savings and a sprout"][stage]} initial={reduce?false:{scale:.86,y:7,rotate:-5}} animate={{scale:1,y:0,rotate:0}} transition={reduce?{duration:0}:{type:"spring",stiffness:220,damping:13}}/>
+    <span className="buddy-float">✦</span>
+  </div>;
+}
 const fmt = (n) => Math.round(n).toLocaleString("en-US");
 const money = (n) => fmt(n) + " VB";
 const labels = {
@@ -83,13 +100,13 @@ const tabs = [
 ];
 const initial = () => {
   try {
-    return load(localStorage.getItem(KEY));
+    return load(window.BuckNative ? (window.BuckNative.initial || null) : localStorage.getItem(KEY));
   } catch {
     return { state: fresh(), recovered: false, disabled: true };
   }
 };
 function Brand({ size = 30 }) {
-  const reduce = useReducedMotion();
+  const systemReduce = useReducedMotion(); const reduce=systemReduce || nativeReduced;
   return (
     <svg
       aria-hidden="true"
@@ -112,7 +129,7 @@ function Brand({ size = 30 }) {
   );
 }
 function Balance({ value, small = false }) {
-  const reduce = useReducedMotion(),
+  const systemReduce = useReducedMotion(), reduce=systemReduce || nativeReduced,
     spring = useSpring(value, { stiffness: 145, damping: 25, mass: 0.7 }),
     [shown, setShown] = useState(value),
     [delta, setDelta] = useState(null),
@@ -164,7 +181,7 @@ function Balance({ value, small = false }) {
   );
 }
 function Card({ s, design = tier(s), preview = false }) {
-  const reduced = useReducedMotion(),
+  const systemReduce = useReducedMotion(), reduced=systemReduce || nativeReduced,
     [flipped, setFlipped] = useState(false),
     ref = useRef(null),
     rx = useSpring(0, { stiffness: 240, damping: 25 }),
@@ -214,7 +231,7 @@ function Card({ s, design = tier(s), preview = false }) {
               </span>
               <span className="card-tier">{design.name.toUpperCase()}</span>
             </div>
-            <div className="card-lines" />
+            <div className="card-lines" /><div className="card-orbit" aria-hidden="true"><Sparkles size={37}/></div>
             <div className="card-mid">
               <span>{preview ? "CHECKING LIMIT" : "VIRTUAL CHECKING"}</span>
               <Balance value={preview ? design.cap : s.checking} />
@@ -226,7 +243,7 @@ function Card({ s, design = tier(s), preview = false }) {
                   <i />
                   <i />
                 </div>
-                <span>DEMO • NOT PAYABLE</span>
+                <span>VIRTUAL • NOT PAYABLE</span>
               </div>
               <span>
                 {OWNERS.join(" + ")}
@@ -374,17 +391,9 @@ function Confetti() {
 function Swipe({ disabled, onConfirm }) {
   const track = useRef(),
     x = useMotionValue(0),
-    [width, setWidth] = useState(0),
     [dragging, setDragging] = useState(false),
-    done = useRef(false);
-  useEffect(() => {
-    if (!track.current) return;
-    let o = new ResizeObserver(() =>
-      setWidth(Math.max(0, track.current.clientWidth - 54)),
-    );
-    o.observe(track.current);
-    return () => o.disconnect();
-  }, []);
+    done = useRef(false),
+    gesture = useRef(null);
   return (
     <>
       <div ref={track} className={"swipe " + (disabled ? "off" : "")}>
@@ -396,23 +405,37 @@ function Swipe({ disabled, onConfirm }) {
           className="swipe-thumb"
           aria-label="Confirm vault lock"
           disabled={disabled}
-          drag={disabled ? false : "x"}
-          dragConstraints={{ left: 0, right: width }}
-          dragElastic={0.12}
-          dragMomentum={false}
           style={{ x }}
-          onDragStart={() => {
+          onPointerDown={(e) => {
+            if (disabled || e.button !== 0 || !track.current) return;
+            const travel = Math.max(0, track.current.clientWidth - 54);
+            if (!travel) return;
+            e.currentTarget.setPointerCapture(e.pointerId);
+            gesture.current = { id: e.pointerId, start: e.clientX, travel };
             done.current = false;
             setDragging(true);
           }}
-          onDragEnd={() => {
+          onPointerMove={(e) => {
+            const g = gesture.current;
+            if (!g || g.id !== e.pointerId) return;
+            x.set(Math.min(g.travel, Math.max(0, e.clientX - g.start)));
+          }}
+          onPointerUp={(e) => {
+            const g = gesture.current;
+            if (!g || g.id !== e.pointerId) return;
+            gesture.current = null;
             setDragging(false);
-            if (width > 0 && x.get() >= width * 0.87) {
+            if (e.clientX - g.start >= g.travel * 0.87) {
               done.current = true;
-              x.set(width);
+              x.set(g.travel);
               onConfirm();
               setTimeout(() => x.set(0), 220);
             } else x.set(0);
+          }}
+          onPointerCancel={() => {
+            gesture.current = null;
+            setDragging(false);
+            x.set(0);
           }}
           onClick={(e) => {
             if (!done.current && e.detail === 0) onConfirm();
@@ -572,43 +595,43 @@ function MapView({ onSelect }) {
               height="24"
               patternUnits="userSpaceOnUse"
             >
-              <rect x="3" y="3" width="24" height="18" rx="3" fill="#252e30" />
+              <rect x="3" y="3" width="24" height="18" rx="3" fill="#dccfea" />
               <path
                 d="M0 0H30V24"
-                stroke="#394140"
+                stroke="#c8badf"
                 fill="none"
                 strokeWidth="1"
               />
             </pattern>
           </defs>
-          <rect width="340" height="300" fill="#132c33" />
+          <rect width="340" height="300" fill="#cfe9ef" />
           <path
             d="M0 0H179L182 53 161 94 172 143 140 197 147 265 111 300H0Z"
             fill="url(#blocks)"
-            stroke="#53635f"
+            stroke="#a69bc0"
           />
           <path
             d="M201 0H340V300H181L160 263 186 201 177 164 213 114 197 66Z"
             fill="url(#blocks)"
-            stroke="#53635f"
+            stroke="#a69bc0"
           />
-          <g stroke="#596760" fill="none" strokeWidth="8">
+          <g stroke="#b6a9d1" fill="none" strokeWidth="8">
             <path d="M25 0V300M70 0V190L112 250V300M116 0V90L97 120H340M0 185H340M250 0V300M292 0V300M201 60H340" />
           </g>
-          <g stroke="#a09d71" strokeWidth="2" strokeDasharray="5 6">
+          <g stroke="#fdf9ed" strokeWidth="2" strokeDasharray="5 6">
             <path d="M0 185H340M97 120H340M250 0V300" />
           </g>
           <path
             d="M181 0Q245 80 197 128T161 270"
-            stroke="#226e7f"
+            stroke="#a5d4e5"
             strokeWidth="8"
             fill="none"
             opacity=".6"
           />
-          <text x="7" y="245" fill="#d8e4dd" fontSize="9" letterSpacing="1">
+          <text x="7" y="245" fill="#645483" fontSize="9" letterSpacing="1">
             SUNSET DOCKS
           </text>
-          <text x="198" y="282" fill="#d8e4dd" fontSize="9">
+          <text x="198" y="282" fill="#645483" fontSize="9">
             SEABRIGHT BAY
           </text>
         </svg>
@@ -666,9 +689,10 @@ function App() {
     [persist, setPersist] = useState(!seed.current.disabled),
     [clock, setClock] = useState(new Date()),
     [openIsland, setOpenIsland] = useState(false);
-  const reduce = useReducedMotion(),
+  const systemReduce = useReducedMotion(), reduce=systemReduce || nativeReduced,
     currentTier = tier(s),
     level = tierIndex(s),
+    buddyStage = s.vault>=100000?3:s.vault>=10000?2:s.vault>=5000?1:0,
     pending = pendingTotal(s),
     other = OWNERS.find((n) => n !== s.owner),
     n = Number(amount),
@@ -684,7 +708,8 @@ function App() {
   }, []);
   useEffect(() => {
     try {
-      localStorage.setItem(KEY, JSON.stringify(s));
+      if (window.BuckNative) window.BuckNative.save(JSON.stringify(s));
+      else localStorage.setItem(KEY, JSON.stringify(s));
       setPersist(true);
     } catch {
       setPersist(false);
@@ -766,8 +791,8 @@ function App() {
     go("Transfer");
   };
   return (
-    <MotionConfig reducedMotion="user">
-      <main className="stage">
+    <MotionConfig reducedMotion={nativeReduced?"always":"user"}>
+      <main className={"stage"+(nativeShell?" native-shell":"")}>
         <div className="ambient" />
         <div className="phone">
           <div className="status">
@@ -861,7 +886,7 @@ function App() {
                     {heading(
                       "Your city wallet",
                       Wallet,
-                      "Play the city. Build your future.",
+                      "Checking, cash and your family goal.",
                     )}
                     <motion.div
                       key={"shake-" + shake}
@@ -872,50 +897,19 @@ function App() {
                     >
                       <Card s={s} />
                     </motion.div>
-                    <div className="cash-vault-row">
-                      <button
-                        className="cash-tile panel"
-                        onClick={() => go("ATM Map")}
-                      >
-                        <span>
-                          <Wallet size={14} /> Pocket Cash
-                        </span>
-                        <Balance value={s.cash} small />
-                        <small>
-                          {fmt(POCKET_CAP)} VB cap <ChevronRight size={12} />
-                        </small>
-                      </button>
-                      <div className="cash-tile panel">
-                        <span>
-                          <LockKeyhole size={14} /> Family Savings
-                        </span>
-                        <Balance value={s.vault} small />
-                        <small>One-way locked</small>
-                      </div>
-                    </div>
+                    <button className="cash-strip" onClick={()=>go("ATM Map")}>
+                      <span className="cash-symbol"><Wallet size={20}/></span><span><strong>Pocket Cash</strong><small>{fmt(POCKET_CAP)} VB cap</small></span>
+                      <Balance value={s.cash} small/><ChevronRight size={17}/>
+                    </button>
                     <section className="panel vault-panel">
-                      <div className="section-head">
-                        <h2>Family goal</h2>
-                        <span>
-                          {Math.floor(
-                            Math.min(100, (s.vault / currentTier.goal) * 100),
-                          )}
-                          %
-                        </span>
-                      </div>
-                      <Progress value={s.vault} max={currentTier.goal} />
-                      <div className="spread muted">
-                        <span>{money(s.vault)}</span>
-                        <span>{money(currentTier.goal)}</span>
-                      </div>
-                      <button
-                        className="primary fullwidth"
-                        onClick={() => jumpTransfer("lock")}
-                      >
-                        <LockKeyhole size={17} /> Lock savings{" "}
-                        <ArrowRight size={16} />
-                      </button>
+                      <div className="section-head"><h2><LockKeyhole size={17}/> Family Savings</h2><span className="tier-pill">{currentTier.name}</span></div>
+                      <SavingsBuddy stage={buddyStage} reactTo={s.vault}/>
+                      <div className="goal-balance"><Balance value={s.vault}/><span>{money(Math.max(0,currentTier.goal-s.vault))} to next goal</span></div>
+                      <Progress value={s.vault} max={currentTier.goal}/>
+                      <div className="spread muted"><span>Locked savings</span><span>{money(currentTier.goal)} goal</span></div>
+                      <button className="primary fullwidth" onClick={() => jumpTransfer("lock")}><LockKeyhole size={17}/> Lock savings <ArrowRight size={16}/></button>
                     </section>
+                    {s.requests.length>0&&<button className="request-banner" onClick={()=>go("Transfer")}><span><ArrowDownLeft size={17}/> {s.requests.length} local payment request{s.requests.length===1?"":"s"}</span><ChevronRight size={18}/></button>}
                     {pending > 0 && (
                       <section className="pending panel">
                         <div className="section-head">
@@ -1309,9 +1303,7 @@ function App() {
               >
                 {modal.type === "lock" && (
                   <>
-                    <div className="vault-icon">
-                      <LockKeyhole size={44} />
-                    </div>
+                    <SavingsBuddy stage={buddyStage} reactTo={modal.amount}/>
                     <h3 className="center big">{money(modal.amount)}</h3>
                     <p>
                       This amount will be permanently locked into your fictional
@@ -1491,7 +1483,7 @@ function App() {
                   >
                     <Sparkles size={62} />
                   </motion.div>
-                  <span className="kicker">NEW TIER</span>
+                  <SavingsBuddy stage={Math.min(3,TIERS.indexOf(showTier))} reactTo={s.vault}/><span className="kicker">NEW TIER</span>
                   <h2>{showTier.name}</h2>
                   <p>Checking limit increased to</p>
                   <strong>{money(showTier.cap)}</strong>
