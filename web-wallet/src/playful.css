@@ -12,3 +12,7 @@
 .modal-overlay{background:#32234c65}.sheet{background:#fffafd;border-color:#d9c9ed;color:#302345}.sheet.full{background:radial-gradient(ellipse at center,#fff6da 0,#f4eafc 70%)}.sheet p{color:#5d5070}.vault-icon,.atm-machine{background:#efe5ff;border-color:#d4c0f4;color:#6331bc}.cash-slot{background:#443167;border-color:#8d76bf}.cash-slot span{background:#c9b2f9}.toast{background:#f1e5ff;border-color:#cfb6f8;color:#4b2d89;box-shadow:0 8px 30px #573e7f40}.toast.bad{background:#fff1ee;border-color:#e6aaa2;color:#9e372e}.celebrate{color:#56339d}.celebrate svg{color:#7545d7}.celebrate strong{color:#936829}.celebrate .buddy-scene{width:100%}.boot{background:radial-gradient(ellipse at 50% 40%,#f0deff,#e0d2fd 65%);color:#6730ce}.boot>div{filter:drop-shadow(0 0 25px #a77be9aa)}.boot small{color:#7355aa}.warning{background:#fff1d7;color:#815626}.native-shell{padding:0;background:#f5f1fb;display:block;min-height:100dvh}.native-shell .phone{width:100%;height:100dvh;min-height:0;border:0;border-radius:0;outline:0;box-shadow:none}.native-shell .ambient,.native-shell .status,.native-shell .home-indicator{display:none}.native-shell .bottom-nav{padding-bottom:8px}.native-shell .toast{bottom:70px}
 @keyframes buddySpark{0%,100%{transform:scale(.9) rotate(0);opacity:.55}50%{transform:scale(1.2) rotate(22deg);opacity:1}}
 @media(prefers-reduced-motion:reduce){.buddy-float{animation:none!important}}
+
+/* The transient notification must never block a transfer slider underneath it. */
+.toast{pointer-events:none}
+.toast button{pointer-events:auto}
