@@ -42,3 +42,11 @@ These experimental packages have build checks only. Back up personal records man
 ## Development toward v3.0
 
 See [project status](DEVELOPMENT_STATUS.md), [roadmap](ROADMAP.md), [contributor instructions](AGENTS.md), [payment integration limits](PAYMENT_INTEGRATION.md), and [credits](CONTRIBUTORS.md). The official website source is in `docs/`; Pages must be enabled by a maintainer after review. The published release remains the one linked above.
+
+### Next development build: Buck World
+
+An **optional, offline fictional game** reachable from Wallet or Studio. Explore Seabright City, claim daily virtual rewards, earn XP by completing each district's local job, unlock cosmetics and select personality modes. VB is not USD or a real balance and cannot be purchased, transferred, redeemed or withdrawn. Fictional progress is separate from all financial records and is resettable from the game. This does not connect to any provider or social server.
+
+Emoji Studio adds 14 original designs and seven system emoji, favorites, recent reactions, search, a mature-gesture opt-in, shareable emoji and an animated cosmetic preview. Request notes can include emoji. iPhone startup has an optional skippable animation, and Android adds a brief wordmark entrance. Effects obey motion and power settings. These changes are under review in the development branch, not represented by the earlier alpha.1 download.
+
+[Existing v3.0.0-alpha.1 development prerelease](https://github.com/y2kbeatzz-dot/Buck-me/releases/tag/v3.0.0-alpha.1) · [Development status](DEVELOPMENT_STATUS.md)

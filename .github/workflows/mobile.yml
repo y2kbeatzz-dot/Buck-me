@@ -44,8 +44,12 @@ jobs:
           node-version: '22'
       - name: Generate artwork
         run: npm install --no-save @napi-rs/canvas@1.2.1 && node art.cjs
+      - name: Verify original reaction artwork
+        run: node tests/check-art.cjs
       - name: Test payment handoff rules
         run: swiftc iPhone/PaymentHandoff.swift tests/swift/main.swift -o /tmp/buck-payment-test && /tmp/buck-payment-test
+      - name: Test fictional game rules
+        run: swiftc iPhone/WorldState.swift tests/world-swift/main.swift -o /tmp/buck-world-test && /tmp/buck-world-test
       - run: brew install xcodegen && xcodegen generate
       - name: Build iPhone
         shell: bash
@@ -105,11 +109,18 @@ jobs:
           distribution: temurin
           java-version: '17'
       - run: npm install --no-save @napi-rs/canvas@1.2.1 && node art.cjs
+      - name: Verify original reaction artwork
+        run: node tests/check-art.cjs
       - name: Test payment handoff rules
         run: |
           mkdir -p /tmp/buck-java-test
           javac -d /tmp/buck-java-test Android/PaymentHandoff.java tests/PaymentHandoffTest.java
           java -cp /tmp/buck-java-test com.ksyusha.buckme.PaymentHandoffTest
+      - name: Test fictional game rules
+        run: |
+          mkdir -p /tmp/buck-world-test
+          javac -encoding UTF-8 -d /tmp/buck-world-test Android/WorldState.java tests/WorldStateTest.java
+          java -cp /tmp/buck-world-test com.ksyusha.buckme.WorldStateTest
       - uses: android-actions/setup-android@v4
         with:
           packages: 'build-tools;35.0.0 platforms;android-35'

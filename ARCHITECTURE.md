@@ -19,3 +19,10 @@
 Data boundaries: ledger uses local encrypted storage; preferences, contacts, goals, artwork and profile data are not all covered by ledger encryption. External sharing exports plaintext by choice. OS lock gates access but is not server authentication. No production API or backend exists.
 
 Compatibility decisions: append theme indices rather than renumber; retain 20 card slots, existing app IDs and all saved keys. BM1 codes remain cosmetic only. Add separate handoff validator instead of replacing payment architecture. No simulated provider transactions.
+
+## Buck World and reaction expansion
+
+- `iPhone/WorldState.swift` and `Android/WorldState.java` implement equivalent bounded integer fictional-credit rules. Their BW1 serialized state lives only in iOS `world.state.v1` and Android `buck_world_v1` preferences; no real ledger, Cashtags, bank data or payment APIs are accessed. Invalid game state resets to defaults; clock rollback does not unlock claimed daily jobs. UTC rollover is local, not an anti-cheat or server guarantee.
+- `iPhone/BuckWorld.swift` and `Android/BuckWorld.java` implement the fictional city, local rewards, jobs, cosmetic shop, reset and personality options. `CosmeticBurst` on each platform renders a bounded one-shot preview or reward effect, respecting animation and power preferences; never indicates completion of a real payment.
+- Sticker Studio includes 14 original generated art assets plus seven system emoji; request notes append selected Unicode emoji. Mature gesture stays hidden unless enabled. Favorites retain existing keys.
+- Tests: `tests/WorldStateTest.java`, `tests/world-swift/main.swift`, `tests/check-art.cjs`. CI executes them before packaging.
