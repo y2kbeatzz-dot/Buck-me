@@ -19,6 +19,25 @@ struct Wallet: View {
     @AppStorage("badge") var badge = "✦"
     @State var contactSearch = ""
     @State var goalVersion = 0
+    @State private var savingsMethod = 0
+    @State private var reaction: BMReaction = .idle
+    @State private var reactionDate = Date.distantPast
+    @AppStorage("portraitOne") private var portraitOne = 0
+    @AppStorage("portraitTwo") private var portraitTwo = 1
+    var goalBase: Double { goal > 0 ? goal : 5000 }
+    var milestones: [Double] { [1.0,20,100,200,400].map { goalBase * $0 } }
+    var peakSaved: Double { max(saved, UserDefaults.standard.double(forKey:key("peakSaved"))) }
+    var savingsLevel: Int { milestones.filter { peakSaved >= $0 }.count }
+    var targetGoal: Double { progression ? (milestones.first { peakSaved < $0 } ?? milestones.last ?? goalBase) : goal }
+    var remaining: Double { max(0,targetGoal-saved) }
+    var savingsRatio: Double { targetGoal > 0 ? min(1,max(0,saved/targetGoal)) : 0 }
+    private func react(_ event: BMReaction) {
+        reaction = event; reactionDate = Date()
+        if vibrate {
+            if event == .milestone { UINotificationFeedbackGenerator().notificationOccurred(.success) }
+            else { UIImpactFeedbackGenerator(style:.light).impactOccurred() }
+        }
+    }
     let buckets = ["Family savings","Vacation","Emergency fund","Gaming setup","Christmas","Car"]
     func key(_ field:String)->String { bucket == 0 ? field : field + String(bucket) }
     var saved:Double { UserDefaults.standard.double(forKey:key("saved")) }
@@ -26,7 +45,7 @@ struct Wallet: View {
     var pot:String {UserDefaults.standard.string(forKey:key("pot")) ?? buckets[bucket]}
     var potBinding:Binding<String> {Binding(get:{pot},set:{UserDefaults.standard.set($0,forKey:key("pot"));goalVersion += 1})}
     var savedTotal:Double { (0...5).reduce(0.0){$0 + UserDefaults.standard.double(forKey:$1 == 0 ? "saved" : "saved"+String($1))} }
-    var xp:Int { (tag.isEmpty ? 0:10) + (limit > 0 ? 10:0) + (rows.isEmpty ? 0:10) + (goal > 0 ? 10:0) + (goal > 0 && saved >= goal ? 60:0) }
+    var xp:Int { (tag.isEmpty ? 0:10) + (limit > 0 ? 10:0) + (rows.isEmpty ? 0:10) + (goal > 0 ? 10:0) + (progression ? savingsLevel * 60:0) }
 
     @AppStorage("slot") var slot = 0
     @State var flipped = false
@@ -54,8 +73,9 @@ struct Wallet: View {
     func start(_ n:Int) {
         message = ""
         mode = n
-        first = n == 0 ? tag : n == 3 ? String(saved) : ""
-        second = n == 0 ? value("name") : n == 3 ? String(goal) : ""
+        savingsMethod = 0
+        first = n == 0 ? tag : ""
+        second = n == 0 ? value("name") : n == 3 ? String(progression ? goalBase : goal) : ""
         digits = value("last")
         request = ""
         error = ""
@@ -206,10 +226,13 @@ struct Wallet: View {
         VStack(spacing:7){
             Button{start(3)} label:{
                 VStack(spacing:7){
-                    BMMascot().frame(maxWidth:.infinity).frame(height:166).background(Color(red:0.97,green:0.92,blue:0.96),in:RoundedRectangle(cornerRadius:14))
+                    BMMascot(level:progression ? savingsLevel : 0,event:reaction,eventDate:reactionDate,animate:motion)
+                        .frame(maxWidth:.infinity).frame(height:176).clipShape(RoundedRectangle(cornerRadius:14))
                     Text(masked(saved)).font(.title.bold()).foregroundStyle(violet)
-                    ProgressView(value:goal > 0 ? min(1,saved/goal) : 0).tint(violet).padding(.horizontal,40)
-                    Text(goal <= 0 ? "Set your first goal" : "Goal "+masked(goal)).font(.subheadline)
+                    ProgressView(value:savingsRatio).tint(violet).padding(.horizontal,28)
+                    if progression { BMMilestoneRow(level:savingsLevel,accent:violet) }
+                    Text(targetGoal <= 0 ? "Set your first goal" : remaining > 0 ? masked(remaining)+" to next goal" : "Goal complete").font(.subheadline)
+                    if progression { Text(BMMascot.tierName(savingsLevel)).font(.caption.bold()).foregroundStyle(violet) }
                 }
             }
             Menu {
@@ -227,7 +250,12 @@ struct Wallet: View {
                     BMMark().frame(width:29,height:32).accessibilityLabel("Buck Me").onTapGesture{taps += 1;if taps == 7 {slot = 19;taps = 0;flipped = false}}
                     Spacer()
                     Button{hide.toggle()}label:{Image(systemName:hide ? "eye.slash":"eye").frame(width:44,height:44)}.accessibilityLabel(hide ? "Reveal amounts":"Hide amounts")
-                    Button{start(0)}label:{HStack(spacing:-8){Image(systemName:"person.circle.fill").foregroundStyle(.pink);Image(systemName:"person.crop.circle.fill").background(.white,in:Circle())}.font(.title).frame(height:44)}.accessibilityLabel(tag.isEmpty ? "Set up profile" : "$"+tag)
+                    Button{tab = 3}label:{
+                        HStack(spacing:-8){
+                            BMAvatar(index:portraitOne).frame(width:35,height:35).overlay(Circle().strokeBorder(.white,lineWidth:2))
+                            BMAvatar(index:portraitTwo).frame(width:35,height:35).overlay(Circle().strokeBorder(.white,lineWidth:2))
+                        }.frame(height:44)
+                    }.accessibilityLabel("Customize profile portraits")
                 }.foregroundStyle(violet).background(Color.white.padding(.horizontal,-20))
                 card.id(revision).modifier(Drift(active:gyro && motion && !flipped && !inspect))
                     .contextMenu {
@@ -277,15 +305,16 @@ struct Wallet: View {
                 Text(pot.isEmpty ? "Savings" : pot).font(.title2.bold()).id(goalVersion)
                 Text("All pots  "+masked(savedTotal)).font(.caption)
                 if progression {Text("★  "+String(xp)+" XP · "+(xp >= 100 ? "Goal champion" : "Saver")).foregroundStyle(lime)}
-                Text(masked(saved)+"  /  "+(goal > 0 ? masked(goal) : "Set a goal")).bold().foregroundStyle(lime)
-                ProgressView(value:goal > 0 ? min(1,saved/goal) : 0).tint(lime)
-                if goal > 0 && saved >= goal {Label("Goal reached",systemImage:"star.fill").foregroundStyle(lime)}
+                Text(masked(saved)+"  /  "+(targetGoal > 0 ? masked(targetGoal) : "Set a goal")).bold().foregroundStyle(lime)
+                ProgressView(value:savingsRatio).tint(lime)
+                if progression { BMMilestoneRow(level:savingsLevel,accent:lime) }
+                if targetGoal > 0 && remaining == 0 {Label("Goal reached",systemImage:"star.fill").foregroundStyle(lime)}
                 action("Update savings",panel){start(3)}
                 if #available(iOS 16.1,*) {
                     HStack{
                         Button("Show % live"){
-                            Task{do{try await LiveGoal.update(bucket,saved,goal,start:true);liveMessage = "Progress visible on Lock Screen"}catch{liveMessage = "Live Activities unavailable"}}
-                        }.disabled(goal <= 0 || hide)
+                            Task{do{try await LiveGoal.update(bucket,saved,targetGoal,start:true);liveMessage = "Progress visible on Lock Screen"}catch{liveMessage = "Live Activities unavailable"}}
+                        }.disabled(targetGoal <= 0 || hide)
                         Spacer()
                         Button("End live"){Task{try? await LiveGoal.update(bucket,0,0,start:true);liveMessage = ""}}
                     }
@@ -312,12 +341,18 @@ struct Wallet: View {
                     Button(editingID == nil ? "Save entry" : "Save changes"){
                         guard let n = amountValue(entry),n > 0 else {feedback = "Enter a positive dollar amount";return}
                         let updated = Item(id:editingID ?? UUID(),date:when,title:String(note.prefix(80)),group:category,cents:Int((n*100).rounded())*(income ? 1 : -1))
+                        let isNew = editingID == nil
                         guard write([updated]+rows.filter{$0.id != editingID}) else{return}
+                        if isNew { react(income ? .income : .expense) }
                         editingID = nil
                         note = "";entry = "";query = "";scope = 0;feedback = "Entry saved"
                     }
                     if editingID != nil {Button("Cancel edit"){editingID = nil;entry = "";note = ""}}
                     if !feedback.isEmpty {Text(feedback)}
+                }
+                if feedback == "Entry saved" && reaction != .idle {
+                    BMMascot(level:progression ? savingsLevel : 0,event:reaction,eventDate:reactionDate,animate:motion)
+                        .frame(height:140).clipShape(RoundedRectangle(cornerRadius:12))
                 }
                 Section("Expenses this month"){
                     if !hide && limit > 0 && spending >= limit { Text("Monthly budget reached").foregroundStyle(.orange) }
@@ -397,6 +432,14 @@ struct Wallet: View {
                 TextField("Bio",text:$bio)
                 Picker("Emblem",selection:$badge){ForEach(["✦","♛","♡","★","☾","⚡"],id:\.self){Text($0)}}
                 Toggle("Savings achievements",isOn:$progression)
+                HStack {
+                    BMAvatar(index:portraitOne).frame(width:38,height:38)
+                    Picker("My portrait",selection:$portraitOne){ ForEach(0..<6,id:\.self){ Text("Style \($0+1)").tag($0) } }
+                }
+                HStack {
+                    BMAvatar(index:portraitTwo).frame(width:38,height:38)
+                    Picker("Partner portrait",selection:$portraitTwo){ ForEach(0..<6,id:\.self){ Text("Style \($0+1)").tag($0) } }
+                }
                 TextField("Monthly budget (USD)",text:$budget).keyboardType(.decimalPad)
                 if !budget.isEmpty && limit == 0 {Text("Use a positive amount to enable budgeting")}
             }
@@ -485,12 +528,28 @@ struct Wallet: View {
     var form:some View {
         NavigationStack {
             Form {
-                TextField(["Your $Cashtag","Recipient $Cashtag","Amount in USD","Saved in USD"][mode],text:$first).textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(mode >= 2 ? .decimalPad : .asciiCapable)
+                if mode == 3 {
+                    Picker("Savings action",selection:$savingsMethod){
+                        Text("Add").tag(0);Text("Withdraw").tag(1);Text("Set total").tag(2)
+                    }.pickerStyle(.segmented).onChange(of:savingsMethod){ method in first = method == 2 ? String(saved) : "" }
+                    TextField(savingsMethod == 2 ? "New total (USD)" : "Amount (USD)",text:$first).keyboardType(.decimalPad)
+                } else {
+                    TextField(["Your $Cashtag","Recipient $Cashtag","Amount in USD"][mode],text:$first).textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(mode == 2 ? .decimalPad : .asciiCapable)
+                }
                 if mode == 0 {
                     TextField("Card nickname",text:$second)
                     TextField("Optional last four only",text:$digits).keyboardType(.numberPad).onChange(of:digits){ v in digits = String(v.prefix(4)) }
                 }
-                if mode == 3 { TextField("Goal in USD",text:$second).keyboardType(.decimalPad) }
+                if mode == 3 {
+                    TextField(progression ? "First milestone (USD)" : "Goal (USD)",text:$second).keyboardType(.decimalPad)
+                    Text("Current savings: "+masked(saved)).font(.caption)
+                    if progression {
+                        BMMilestoneRow(level:savingsLevel,accent:violet)
+                        ForEach(milestones.indices,id:\.self){ i in
+                            HStack{Image(systemName:i < savingsLevel ? "checkmark.seal.fill" : "lock.fill");Text(masked(milestones[i]));Spacer();Text(BMMascot.tierName(i+1)).font(.caption)}
+                        }
+                    }
+                }
                 if mode == 2 {TextField("Note or emoji",text:$message).onChange(of:message){_ in request = ""}}
                 if mode == 1 {
                     TextField("Amount in USD",text:$second).keyboardType(.decimalPad).onChange(of:second){_ in request = ""}
@@ -535,10 +594,24 @@ struct Wallet: View {
                 error = "";request = "Please send \(cash(n)) to $\(tag) via https://cash.app/$\(tag)"+(message.isEmpty ? "" : " • "+String(message.prefix(120)));return
             }
             guard let g = amount(second) else {error = "Check goal";return}
-            UserDefaults.standard.set(n,forKey:key("saved"))
+            let oldSaved = saved
+            let oldPeak = peakSaved
+            let oldLevel = savingsLevel
+            let newSaved: Double
+            if savingsMethod == 0 { newSaved = oldSaved + n }
+            else if savingsMethod == 1 {
+                guard n <= oldSaved else {error = "Amount exceeds savings";return}
+                newSaved = oldSaved - n
+            } else { newSaved = n }
+            guard newSaved <= 99_999_999.99 else {error = "Savings limit exceeded";return}
+            let rounded = (newSaved * 100).rounded() / 100
+            UserDefaults.standard.set(rounded,forKey:key("saved"))
             UserDefaults.standard.set(g,forKey:key("goal"))
+            UserDefaults.standard.set(max(oldPeak,rounded),forKey:key("peakSaved"))
             goalVersion += 1
-            if #available(iOS 16.1,*) {Task{try? await LiveGoal.update(bucket,n,g,start:false)}}
+            if rounded > oldSaved { react(progression && savingsLevel > oldLevel ? .milestone : .deposit) }
+            else if rounded < oldSaved { react(.withdrawal) }
+            if #available(iOS 16.1,*) {Task{try? await LiveGoal.update(bucket,rounded,targetGoal,start:false)}}
         }
         edit = false
     }
@@ -662,15 +735,153 @@ private struct BMFace: View {
     }
 }
 
-private struct BMMascot: View {
+private enum BMReaction: Equatable {
+    case idle, income, expense, deposit, withdrawal, milestone
+    var positive: Bool { self == .income || self == .deposit || self == .milestone }
+    var negative: Bool { self == .expense || self == .withdrawal }
+    var label: String {
+        switch self {
+        case .idle: return ""
+        case .income: return "Income recorded!"
+        case .expense: return "Expense recorded"
+        case .deposit: return "Savings grew!"
+        case .withdrawal: return "Savings updated"
+        case .milestone: return "Milestone unlocked!"
+        }
+    }
+}
+
+private struct BMMilestoneRow: View {
+    let level: Int
+    let accent: Color
     var body: some View {
+        HStack(spacing:12) {
+            ForEach(0..<5,id:\.self) { i in
+                Image(systemName:i < level ? "checkmark.seal.fill" : "lock.circle")
+                    .font(.system(size:17,weight:.semibold)).foregroundStyle(i < level ? accent : Color.gray.opacity(0.65))
+            }
+        }.accessibilityLabel("\(level) of 5 milestones unlocked")
+    }
+}
+
+// Original animated Nova companion, built from native vector shapes.
+private struct BMMascot: View {
+    let level: Int
+    let event: BMReaction
+    let eventDate: Date
+    let animate: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    static func tierName(_ level: Int) -> String {
+        ["First steps","Sprout","Orbit","Starlight","Supernova","Galaxy"][min(5,max(0,level))]
+    }
+    var moving: Bool { animate && !reduceMotion }
+    var body: some View {
+        TimelineView(.periodic(from:.now,by:moving ? 1.0/30.0 : 0.25)) { clock in
+            let elapsed = max(0,clock.date.timeIntervalSince(eventDate))
+            let t = clock.date.timeIntervalSinceReferenceDate
+            let active = event != .idle && elapsed < 2.8
+            let current: BMReaction = active ? event : .idle
+            let base = moving ? sin(t * 2.4) * 3 : 0
+            let jump = moving && current.positive ? -abs(sin(elapsed * 7)) * max(0,1-elapsed/2.8) * 22 : 0
+            let wobble = moving && current.negative ? sin(elapsed * 11) * max(0,1-elapsed/2.8) * 7 : 0
+            ZStack {
+                LinearGradient(colors:[Color(red:0.94,green:0.94,blue:1),level >= 3 ? Color(red:0.88,green:0.96,blue:0.91) : Color(red:0.87,green:0.83,blue:0.98)],startPoint:.topLeading,endPoint:.bottomTrailing)
+                sceneDecor
+                if current.positive && moving { burst(elapsed:elapsed,celebrate:current == .milestone) }
+                Ellipse().fill(Color.indigo.opacity(0.16)).frame(width:95,height:10).offset(y:44)
+                creature(current,blink:moving && t.truncatingRemainder(dividingBy:4.7) < 0.14)
+                    .offset(x:CGFloat(wobble),y:CGFloat(base+jump))
+                    .rotationEffect(.degrees(current.negative ? wobble : 0))
+                if active {
+                    VStack { Spacer()
+                        Text(event.label).font(.caption.bold()).foregroundStyle(Color.indigo)
+                            .padding(.horizontal,10).padding(.vertical,4).background(.white.opacity(0.92),in:Capsule())
+                    }.padding(.bottom,5)
+                }
+            }
+        }.accessibilityLabel("Savings companion, "+Self.tierName(level))
+    }
+    var sceneDecor: some View {
         ZStack {
-            Ellipse().fill(.purple.opacity(0.15)).frame(width:88,height:9).offset(y:44)
-            Text("b").font(.system(size:118,weight:.black,design:.rounded)).foregroundStyle(Color(red:0.82,green:0.67,blue:0.99)).shadow(color:.indigo,radius:0,x:-6,y:1).offset(y:-6)
-            Circle().fill(Color(red:0.82,green:0.67,blue:0.99)).frame(width:49,height:49).offset(x:8,y:13)
-            Image(systemName:"face.smiling").font(.system(size:38)).foregroundStyle(.indigo).offset(x:8,y:13)
-            Image(systemName:"dollarsign.circle.fill").foregroundStyle(.orange).offset(x:34,y:39)
-        }.accessibilityHidden(true)
+            if level >= 1 {
+                ForEach(0..<min(level,5),id:\.self) { i in
+                    Image(systemName:i % 2 == 0 ? "sparkle" : "star.fill").font(.system(size:14+CGFloat(i)*2))
+                        .foregroundStyle(.purple.opacity(0.55))
+                        .offset(x:CGFloat(i % 2 == 0 ? -82-i*3 : 77+i*2),y:CGFloat(-34+i*13))
+                }
+            }
+            if level >= 2 { Capsule().fill(Color.teal.opacity(0.22)).frame(width:145,height:12).rotationEffect(.degrees(-12)).offset(y:39) }
+            if level >= 3 {
+                ForEach(0..<level,id:\.self){ i in
+                    RoundedRectangle(cornerRadius:3).fill(Color.yellow.gradient).frame(width:24,height:8)
+                        .offset(x:CGFloat(68 + (i % 2)*24),y:CGFloat(38-i*7))
+                }
+            }
+            if level >= 4 { Image(systemName:"moon.stars.fill").font(.system(size:29)).foregroundStyle(.purple.opacity(0.75)).offset(x:-75,y:-33) }
+            if level >= 5 { Image(systemName:"crown.fill").font(.system(size:28)).foregroundStyle(.orange).offset(y:-63) }
+        }
+    }
+    func creature(_ current: BMReaction,blink: Bool) -> some View {
+        ZStack {
+            HStack(spacing:35) {
+                Capsule().fill(Color.indigo.opacity(0.75)).frame(width:18,height:25).rotationEffect(.degrees(-30))
+                Capsule().fill(Color.indigo.opacity(0.75)).frame(width:18,height:25).rotationEffect(.degrees(30))
+            }.offset(y:37)
+            RoundedRectangle(cornerRadius:19).fill(Color.indigo).frame(width:103,height:84).rotationEffect(.degrees(-7)).offset(x:4,y:5)
+            RoundedRectangle(cornerRadius:19).fill(LinearGradient(colors:[Color(red:0.75,green:0.65,blue:1),Color(red:0.46,green:0.34,blue:0.89)],startPoint:.topLeading,endPoint:.bottomTrailing))
+                .frame(width:103,height:84).rotationEffect(.degrees(-7))
+            RoundedRectangle(cornerRadius:16).fill(Color(red:0.97,green:0.95,blue:1)).frame(width:77,height:50).offset(y:2)
+            HStack(spacing:20) {
+                Capsule().fill(Color.indigo).frame(width:8,height:blink ? 2 : 13)
+                Capsule().fill(Color.indigo).frame(width:8,height:blink ? 2 : 13)
+            }.offset(y:-5)
+            Image(systemName:current.negative ? "minus" : current.positive ? "heart.fill" : "sparkle")
+                .font(.system(size:current.positive ? 13 : 11,weight:.bold))
+                .foregroundStyle(current.positive ? Color.pink : Color.indigo).offset(y:12)
+            Capsule().fill(Color.indigo).frame(width:4,height:17).rotationEffect(.degrees(15)).offset(x:15,y:-47)
+            Image(systemName:"star.fill").font(.system(size:14)).foregroundStyle(.yellow).offset(x:17,y:-58)
+            Circle().fill(Color.pink.opacity(0.65)).frame(width:8,height:8).offset(x:-28,y:9)
+            Circle().fill(Color.pink.opacity(0.65)).frame(width:8,height:8).offset(x:28,y:9)
+        }
+    }
+    func burst(elapsed:Double,celebrate:Bool) -> some View {
+        let progress = min(1,elapsed / 1.5)
+        return ZStack {
+            ForEach(0..<(celebrate ? 12 : 6),id:\.self){ i in
+                let angle = Double(i) * .pi / Double(celebrate ? 6 : 3)
+                let radius = 28 + progress * 65
+                Image(systemName:i % 2 == 0 ? "sparkle" : "circle.fill")
+                    .font(.system(size:13)).foregroundStyle(i % 3 == 0 ? Color.teal : Color.orange)
+                    .offset(x:CGFloat(cos(angle)*radius),y:CGFloat(sin(angle)*radius*0.65))
+                    .opacity(max(0,1-progress))
+            }
+        }
+    }
+}
+
+private struct BMAvatar: View {
+    let index: Int
+    var i: Int { max(0,min(5,index)) }
+    var hair: Color { [Color(red:0.15,green:0.11,blue:0.21),.brown,.black,.purple,.orange,.gray][i] }
+    var skin: Color { [Color(red:0.82,green:0.58,blue:0.41),Color(red:0.95,green:0.74,blue:0.60),Color(red:0.51,green:0.32,blue:0.23),Color(red:0.98,green:0.82,blue:0.70),Color(red:0.87,green:0.66,blue:0.47),Color(red:0.69,green:0.44,blue:0.30)][i] }
+    var backdrop: Color { [Color.teal,.pink,.indigo,.mint,.orange,.blue][i] }
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width
+            ZStack {
+                Circle().fill(backdrop.gradient)
+                Capsule().fill(Color.indigo).frame(width:w*0.72,height:w*0.44).offset(y:w*0.35)
+                RoundedRectangle(cornerRadius:w*0.24).fill(hair).frame(width:w*0.72,height:w*0.76).offset(y:-w*0.08)
+                RoundedRectangle(cornerRadius:w*0.21).fill(skin).frame(width:w*0.49,height:w*0.54).offset(y:-w*0.02)
+                Capsule().fill(hair).frame(width:w*0.48,height:w*0.18).rotationEffect(.degrees(i % 2 == 0 ? -15 : 20)).offset(y:-w*0.25)
+                HStack(spacing:w*0.13){ Circle().fill(Color.black.opacity(0.8)).frame(width:w*0.05);Circle().fill(Color.black.opacity(0.8)).frame(width:w*0.05) }.offset(y:-w*0.05)
+                Capsule().fill(Color.pink.opacity(0.7)).frame(width:w*0.10,height:w*0.035).offset(y:w*0.13)
+                if i == 2 || i == 5 {
+                    HStack(spacing:w*0.02){Circle().strokeBorder(.black,lineWidth:w*0.025);Circle().strokeBorder(.black,lineWidth:w*0.025)}
+                        .frame(width:w*0.38,height:w*0.14).offset(y:-w*0.05)
+                }
+            }
+        }.clipShape(Circle())
     }
 }
 
