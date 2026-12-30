@@ -11,6 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: npm install --no-save @napi-rs/canvas@1.2.1 && node art.cjs
+      - run: swiftc Shared/DesignInteraction.swift Tests/DesignInteractionTests.swift -o /tmp/buckme-design-tests && /tmp/buckme-design-tests
       - run: brew install xcodegen && xcodegen generate
       - run: |
           xcodebuild -project BuckMe.xcodeproj -scheme BuckMe -sdk iphoneos -configuration Release -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
@@ -36,6 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: npm install --no-save @napi-rs/canvas@1.2.1 && node art.cjs
+      - run: javac -d /tmp/buckme-tests Android/DesignInteraction.java Tests/DesignInteractionTest.java && java -cp /tmp/buckme-tests com.ksyusha.buckme.DesignInteractionTest
       - uses: android-actions/setup-android@v3
         with:
           packages: 'build-tools;35.0.0 platforms;android-35'

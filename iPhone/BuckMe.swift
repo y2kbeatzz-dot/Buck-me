@@ -49,7 +49,18 @@ struct Wallet: View {
 
     @AppStorage("slot") var slot = 0
     @State var flipped = false
-    @State var offset = CGSize.zero
+    @State private var designing = false
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    private var allowsMotion: Bool { motion && !systemReduceMotion }
+    private func selectDesign(_ index: Int) {
+        guard names.indices.contains(index) else { return }
+        if index != slot {
+            slot = index
+            if vibrate { UISelectionFeedbackGenerator().selectionChanged() }
+        }
+        flipped = false
+    }
+    @GestureState(resetTransaction:Transaction(animation:.spring(response:0.30,dampingFraction:0.82))) private var offset = CGSize.zero
     @State var mode = 0
     @State var edit = false
     @State var first = ""
@@ -117,12 +128,26 @@ struct Wallet: View {
             .modifier(CardTurn(angle:flipped ? 180 : 0,back:false))
             }
         }.clipShape(RoundedRectangle(cornerRadius:24)).overlay(RoundedRectangle(cornerRadius:24).stroke(panel,lineWidth:1.4))
-        .rotation3DEffect(.degrees(motion ? min(18,max(-18,Double(offset.width)/6)) : 0),axis:(0,1,0))
-        .rotation3DEffect(.degrees(motion ? min(16,max(-16,-Double(offset.height)/7)) : 0),axis:(1,0,0))
+        .rotation3DEffect(.degrees(allowsMotion ? min(18,max(-18,Double(offset.width)/6)) : 0),axis:(0,1,0))
+        .rotation3DEffect(.degrees(allowsMotion ? min(16,max(-16,-Double(offset.height)/7)) : 0),axis:(1,0,0))
         .onTapGesture { flip() }
-        .simultaneousGesture(DragGesture(minimumDistance:10).onChanged { offset = $0.translation }.onEnded { e in withAnimation(.spring()){offset = .zero;if abs(e.translation.width)>85 {slot = (slot + (e.translation.width < 0 ? 1 : 19)) % 20;flipped = false}} })
+        .accessibilityLabel(flipped ? "Payment QR for " + names[slot] : names[slot] + " checking card, manual balance " + masked(total(rows)))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { flip() }
+        .accessibilityAction(named: Text("Choose design")) { designing = true }
+        .simultaneousGesture(DragGesture(minimumDistance:10)
+            .updating($offset) { value, state, _ in if allowsMotion { state = value.translation } }
+            .onEnded { e in
+                let x = e.translation.width
+                let y = e.translation.height
+                let predicted = e.predictedEndTranslation.width
+                let delta = BMDesignInteraction.swipeDelta(x:Double(x),y:Double(y),predictedX:Double(predicted))
+                withAnimation(allowsMotion ? .spring(response:0.30,dampingFraction:0.82) : nil) {
+                    if delta != 0 { selectDesign(BMDesignInteraction.wrapped(slot,delta:delta,count:names.count)) }
+                }
+            })
     }
-    func flip(){ if tag.isEmpty { start(0) } else { if vibrate { UIImpactFeedbackGenerator(style:.light).impactOccurred() };withAnimation(motion ? .easeInOut(duration:0.3) : nil){flipped.toggle()} } }
+    func flip(){ if tag.isEmpty { start(0) } else { if vibrate { UIImpactFeedbackGenerator(style:.light).impactOccurred() };withAnimation(allowsMotion ? .easeInOut(duration:0.3) : nil){flipped.toggle()} } }
     @Environment(\.scenePhase) var phase
     @AppStorage("lock") var lock = false
     @AppStorage("hide") var hide = false
@@ -226,7 +251,7 @@ struct Wallet: View {
         VStack(spacing:7){
             Button{start(3)} label:{
                 VStack(spacing:7){
-                    BMMascot(level:progression ? savingsLevel : 0,event:reaction,eventDate:reactionDate,animate:motion)
+                    BMMascot(level:progression ? savingsLevel : 0,event:reaction,eventDate:reactionDate,animate:allowsMotion)
                         .frame(maxWidth:.infinity).frame(height:176).clipShape(RoundedRectangle(cornerRadius:14))
                     Text(masked(saved)).font(.title.bold()).foregroundStyle(violet)
                     ProgressView(value:savingsRatio).tint(violet).padding(.horizontal,28)
@@ -243,6 +268,27 @@ struct Wallet: View {
         }.buttonStyle(.plain).foregroundStyle(panel).padding(10).background(.white,in:RoundedRectangle(cornerRadius:20)).id(goalVersion)
     }
     @State var perks = false
+    private var designControls: some View {
+                HStack(spacing:10) {
+                    Button { selectDesign(BMDesignInteraction.wrapped(slot,delta:-1,count:names.count)) } label: {
+                        Image(systemName:"chevron.left").frame(width:44,height:44)
+                    }.accessibilityLabel("Previous card design")
+                    Button { designing = true } label: {
+                        HStack(spacing:8) {
+                            VStack(alignment:.leading,spacing:3) {
+                                Text(names[slot]).font(.headline).lineLimit(1)
+                                Text("Card \(slot+1) of \(names.count)").font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer(minLength:4)
+                            Image(systemName:"square.stack").font(.title3)
+                        }.padding(.horizontal,10).frame(minHeight:48)
+                    }.accessibilityLabel("Choose card design, " + names[slot])
+                    Button { selectDesign(BMDesignInteraction.wrapped(slot,delta:1,count:names.count)) } label: {
+                        Image(systemName:"chevron.right").frame(width:44,height:44)
+                    }.accessibilityLabel("Next card design")
+                }.buttonStyle(.plain).foregroundStyle(violet)
+                    .padding(4).background(.white,in:RoundedRectangle(cornerRadius:19))
+    }
     var dashboard: some View {
         ScrollView {
             VStack(alignment:.leading,spacing:12){
@@ -257,7 +303,7 @@ struct Wallet: View {
                         }.frame(height:44)
                     }.accessibilityLabel("Customize profile portraits")
                 }.foregroundStyle(violet).background(Color.white.padding(.horizontal,-20))
-                card.id(revision).modifier(Drift(active:gyro && motion && !flipped && !inspect))
+                card.id(revision).modifier(Drift(active:gyro && allowsMotion && !flipped && !inspect))
                     .contextMenu {
                         Button("Inspect card"){inspect = true}
                         Button("Edit card"){start(0)}
@@ -268,6 +314,7 @@ struct Wallet: View {
                     .fullScreenCover(isPresented:$inspect){
                         VStack{HStack{Text(names[slot]).bold();Spacer();Button("Close"){inspect = false}};Spacer();card;Spacer()}.padding()
                     }
+                designControls
                 savingsTile
                 DisclosureGroup("✦    Perks",isExpanded:$perks){
                     Text(progression ? "★  "+String(xp)+" XP · "+(xp >= 100 ? "Goal champion" : "Saver") : "Progression is off")
@@ -281,14 +328,6 @@ struct Wallet: View {
                 action("Edit card",panel){start(0)}
                 Text([badge,alias,pronouns,tag.isEmpty ? "Set up your $Cashtag" : "$"+tag].filter{!$0.isEmpty}.joined(separator:"   ·   ")).foregroundStyle(.secondary)
                 if !bio.isEmpty {Text(bio).font(.caption).lineLimit(3)}
-                ScrollView(.horizontal,showsIndicators:false){
-                    HStack {ForEach(names.indices,id:\.self){i in
-                        Button {slot = i;flipped = false;if vibrate {UISelectionFeedbackGenerator().selectionChanged()}} label:{
-                            VStack{BMFace(index:i,custom:photoURL(i)).frame(width:79,height:47).clipShape(RoundedRectangle(cornerRadius:10));Text(names[i]).font(.caption.bold())}
-                            .padding(5).background(i == slot ? violet : panel,in:RoundedRectangle(cornerRadius:14)).foregroundStyle(.white)
-                        }
-                    }}
-                }
                 HStack{Text("This month").font(.title2.bold());Spacer();Button(hide ? "Reveal":"Hide"){hide.toggle()}}
                 Text(masked(total(month))).font(.largeTitle.bold()).foregroundStyle(lime)
                 Text("Net of your manual entries").font(.caption)
@@ -351,7 +390,7 @@ struct Wallet: View {
                     if !feedback.isEmpty {Text(feedback)}
                 }
                 if feedback == "Entry saved" && reaction != .idle {
-                    BMMascot(level:progression ? savingsLevel : 0,event:reaction,eventDate:reactionDate,animate:motion)
+                    BMMascot(level:progression ? savingsLevel : 0,event:reaction,eventDate:reactionDate,animate:allowsMotion)
                         .frame(height:140).clipShape(RoundedRectangle(cornerRadius:12))
                 }
                 Section("Expenses this month"){
@@ -410,7 +449,9 @@ struct Wallet: View {
     var previewPanel:some View {
         Section("Preview"){
                 skin.aspectRatio(CGFloat(1.636),contentMode:.fit).clipShape(RoundedRectangle(cornerRadius:16)).id(revision)
-                Picker("Design",selection:$slot){ForEach(names.indices,id: \.self){i in Text(names[i]).tag(i)}}.onChange(of:slot){_ in flipped = false}
+                Button { designing = true } label: {
+                    HStack { Text("Choose design"); Spacer(); Text(names[slot]).foregroundStyle(.secondary); Image(systemName:"chevron.right") }
+                }
             }
     }
     var toolsPanel:some View {
@@ -518,16 +559,43 @@ struct Wallet: View {
                     friends.tabItem{Label("People",systemImage:"person.2.fill")}.tag(2)
                     settings.tabItem{Label("Studio",systemImage:"paintbrush.fill")}.tag(3)
                 }.onChange(of:tab){_ in feedback = ""}.sheet(isPresented:$edit){form}
+                    .sheet(isPresented:$designing) {
+                        BMDesignPicker(names:names,initial:slot,motion:allowsMotion,accent:violet,photoURL:photoURL,onApply:selectDesign)
+                    }
             }
         }.onAppear{if !ready {loadRecords()}}.onOpenURL{url in
             if url.scheme == "buckme" {tab = ["cards":0,"activity":1,"people":2][url.host ?? ""] ?? 0}
         }.overlay { if lock && phase != .active { Color.black.ignoresSafeArea() } }.preferredColorScheme(tab == 0 ? .light : .dark).tint(tab == 0 ? violet : lime).onChange(of:hide){h in if h {if #available(iOS 16.1,*) {Task{try? await LiveGoal.update(bucket,0,0,start:true);liveMessage = ""}}}}.onChange(of:phase){s in
-            if s == .background {auth?.invalidate();auth = nil;unlocked = false;edit = false;inspect = false}
+            if s == .background {auth?.invalidate();auth = nil;unlocked = false;edit = false;inspect = false;designing = false}
         }
     }
     var form:some View {
         NavigationStack {
             Form {
+                if !request.isEmpty && (mode == 1 || mode == 2) {
+                    Section {
+                        VStack(spacing:12) {
+                            Image(systemName:mode == 1 ? "arrow.up.right.circle.fill" : "arrow.down.left.circle.fill")
+                                .font(.system(size:46)).foregroundStyle(violet).accessibilityHidden(true)
+                            Text(mode == 1 ? "Review payment" : "Review request").font(.title2.bold())
+                            Text(request).font(.headline).multilineTextAlignment(.center).textSelection(.enabled)
+                            Text(mode == 1 ? "Nothing has been sent. Verify the recipient and enter this amount in Cash App." : "Sharing this request does not move money.")
+                                .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        }.frame(maxWidth:.infinity).padding(.vertical,18)
+                    }
+                    Section {
+                        if mode == 1 {
+                            Button("Continue to Cash App") {
+                                let t = first.hasPrefix("$") ? String(first.dropFirst()) : first
+                                if let u = URL(string:"https://cash.app/$"+t) { openURL(u) { ok in if !ok { error = "Could not open Cash App" } } }
+                            }.font(.headline)
+                        } else {
+                            ShareLink(item:request) { Label("Share request",systemImage:"square.and.arrow.up") }
+                        }
+                        Button("Edit details") { withAnimation(allowsMotion ? .easeInOut(duration:0.2) : nil) { request = ""; error = "" } }
+                        if !error.isEmpty { Text(error).foregroundStyle(.red) }
+                    }
+                } else {
                 if mode == 3 {
                     Picker("Savings action",selection:$savingsMethod){
                         Text("Add").tag(0);Text("Withdraw").tag(1);Text("Set total").tag(2)
@@ -556,15 +624,10 @@ struct Wallet: View {
                     Text("Enter the amount again and confirm the recipient in Cash App.")
                 }
                 if !error.isEmpty { Text(error).foregroundStyle(.red) }
-                if request.isEmpty { Button(["Save","Review payment","Prepare request","Save"][mode]){submit()} }
-                else if mode == 1 {
-                    Text(request).bold()
-                    Button("Continue to Cash App"){
-                        let t = first.hasPrefix("$") ? String(first.dropFirst()) : first
-                        if let u = URL(string:"https://cash.app/$"+t){openURL(u){ok in if !ok {error = "Could not open Cash App"}}}
-                    }
+                Button(["Save","Review payment","Prepare request","Save"][mode]) {
+                    withAnimation(allowsMotion ? .easeInOut(duration:0.2) : nil) { submit() }
+                }.font(.headline)
                 }
-                else { Text(request);ShareLink(item:request);Button("Edit amount"){request = ""} }
             }.navigationTitle(["Edit card","Pay","Request","Manual savings"][mode]).toolbar{Button("Close"){edit = false}}
             .onChange(of:first){ _ in request = "" }
         }
@@ -617,6 +680,83 @@ struct Wallet: View {
     }
 }
 
+
+// Draft selection stays independent of the persisted card slot until Apply.
+private struct BMDesignPicker: View {
+    let names: [String]
+    let initial: Int
+    let motion: Bool
+    let accent: Color
+    let photoURL: (Int) -> URL
+    let onApply: (Int) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var draft: Int
+    init(names: [String], initial: Int, motion: Bool, accent: Color, photoURL: @escaping (Int) -> URL, onApply: @escaping (Int) -> Void) {
+        self.names = names
+        self.initial = initial
+        self.motion = motion
+        self.accent = accent
+        self.photoURL = photoURL
+        self.onApply = onApply
+        _draft = State(initialValue: initial)
+    }
+    private func step(_ delta: Int) {
+        let target = BMDesignInteraction.bounded(draft,delta:delta,count:names.count)
+        withAnimation(motion ? .spring(response:0.32,dampingFraction:0.86) : nil) { draft = target }
+    }
+    private func artwork(_ index: Int) -> some View {
+        BMFace(index:index,custom:photoURL(index))
+            .aspectRatio(1.636,contentMode:.fit)
+            .clipShape(RoundedRectangle(cornerRadius:22))
+            .overlay(RoundedRectangle(cornerRadius:22).strokeBorder(.white.opacity(0.19),lineWidth:1))
+            .shadow(color:.black.opacity(0.18),radius:9,y:5)
+            .padding(12)
+            .accessibilityHidden(true)
+    }
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing:20) {
+                    if motion {
+                        TabView(selection:$draft) {
+                            ForEach(names.indices,id:\.self) { index in artwork(index).tag(index) }
+                        }.tabViewStyle(.page(indexDisplayMode:.never))
+                            .aspectRatio(1.5,contentMode:.fit)
+                            .accessibilityLabel("Card artwork")
+                    } else {
+                        artwork(draft).gesture(DragGesture(minimumDistance:20).onEnded { gesture in
+                            let delta = BMDesignInteraction.swipeDelta(x:Double(gesture.translation.width),y:Double(gesture.translation.height),predictedX:Double(gesture.predictedEndTranslation.width))
+                            if delta != 0 { step(delta) }
+                        })
+                    }
+                    HStack(spacing:12) {
+                        Button { step(-1) } label: { Image(systemName:"chevron.left").frame(width:48,height:48).background(.thinMaterial,in:Circle()) }
+                            .disabled(draft == 0).accessibilityLabel("Previous design")
+                        VStack(spacing:5) {
+                            Text(names[draft]).font(.title2.bold()).multilineTextAlignment(.center)
+                            Text("\(draft+1) of \(names.count)").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+                        }.frame(maxWidth:.infinity)
+                            .accessibilityElement(children:.combine)
+                        Button { step(1) } label: { Image(systemName:"chevron.right").frame(width:48,height:48).background(.thinMaterial,in:Circle()) }
+                            .disabled(draft == names.count-1).accessibilityLabel("Next design")
+                    }
+                    ProgressView(value:Double(draft+1),total:Double(names.count)).tint(accent).accessibilityHidden(true)
+                    Text(draft == initial ? "Current design" : "Preview — not saved yet").font(.footnote).foregroundStyle(.secondary)
+                    Button {
+                        onApply(draft)
+                        dismiss()
+                    } label: {
+                        Text("Use this design").font(.headline).frame(maxWidth:.infinity,minHeight:52)
+                            .foregroundStyle(Color.black).background(Color(red:0.92,green:1,blue:0.46),in:RoundedRectangle(cornerRadius:18))
+                    }.buttonStyle(.plain)
+                }.padding(20).frame(maxWidth:560).frame(maxWidth:.infinity)
+            }
+            .navigationTitle("Card designs").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement:.cancellationAction) { Button("Cancel") { dismiss() } } }
+        }.presentationDragIndicator(.visible)
+        .transaction { if !motion { $0.animation = nil; $0.disablesAnimations = true } }
+    }
+}
 
 struct CardTurn: AnimatableModifier {
     var angle:Double

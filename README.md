@@ -13,6 +13,10 @@ Android uses Java and iPhone uses SwiftUI. Drag a card to tilt, tap to reveal yo
 No bank connection, card issuance, balance sync, payment confirmation or transaction processing. Never enter a full card number, PIN or security code.
 
 
+## Native interaction refresh
+
+The wallet and Studio provide a swipeable design picker with explicit Apply/Cancel, previous/next controls, reduced-motion support and improved payment review. See the [design reference and QA notes](docs/apple-interaction-update.md).
+
 ## Version 2.2.0
 
 Swipe between 20 designs. Drag for perspective, tap for a payment QR, or hold for inspection. Studio includes 16 accent palettes, personal artwork, privacy preferences, optional sensor tilt, and creator links. Tap the wordmark seven times for the signature design.
